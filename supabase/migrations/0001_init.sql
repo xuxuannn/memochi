@@ -58,6 +58,7 @@ create table public.intakes (
   photo_path  text,
   status      text not null default 'pending' check (status in ('pending', 'applied', 'failed')),
   ai_actions  jsonb,
+  error       text,
   created_at  timestamptz not null default now()
 );
 
@@ -250,3 +251,21 @@ begin
 end $$;
 
 grant execute on function public.seed_defaults() to authenticated;
+
+-- ── AI 用量（Edge Function 用用户自己的登录身份调用）────────────────
+create or replace function public.add_ai_usage(p_month text, p_input bigint, p_output bigint)
+returns void language sql as $$
+  insert into public.ai_usage (user_id, month, input_tokens, output_tokens)
+  values (auth.uid(), p_month, p_input, p_output)
+  on conflict (user_id, month) do update
+    set input_tokens  = public.ai_usage.input_tokens  + excluded.input_tokens,
+        output_tokens = public.ai_usage.output_tokens + excluded.output_tokens;
+$$;
+
+-- ── 随手记照片：私有 bucket，每人只能读写自己文件夹（<user id>/...）────
+insert into storage.buckets (id, name, public) values ('intake-photos', 'intake-photos', false)
+on conflict (id) do nothing;
+
+create policy intake_photos_own on storage.objects for all to authenticated
+  using (bucket_id = 'intake-photos' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'intake-photos' and (storage.foldername(name))[1] = auth.uid()::text);

@@ -1,5 +1,5 @@
 import type {
-  Account, Budget, Category, FxRate, GoalDeposit, RecurringRule, SavingsGoal, Transaction,
+  Account, Budget, CalendarEvent, Category, Course, FxRate, GoalDeposit, Intake, RecurringRule, SavingsGoal, Todo, Transaction,
 } from '../lib/types'
 
 export interface Snapshot {
@@ -11,6 +11,10 @@ export interface Snapshot {
   goal_deposits: GoalDeposit[]
   recurring_rules: RecurringRule[]
   fx_rates: FxRate[]
+  events: CalendarEvent[]
+  courses: Course[]
+  todos: Todo[]
+  intakes: Intake[]
 }
 
 export type TableName = keyof Snapshot
@@ -18,12 +22,13 @@ export type Row<T extends TableName> = Snapshot[T][number]
 
 export const TABLES: TableName[] = [
   'accounts', 'categories', 'budgets', 'transactions', 'savings_goals', 'goal_deposits', 'recurring_rules', 'fx_rates',
+  'events', 'courses', 'todos', 'intakes',
 ]
 
 export function emptySnapshot(): Snapshot {
   return {
     accounts: [], categories: [], budgets: [], transactions: [], savings_goals: [], goal_deposits: [],
-    recurring_rules: [], fx_rates: [],
+    recurring_rules: [], fx_rates: [], events: [], courses: [], todos: [], intakes: [],
   }
 }
 

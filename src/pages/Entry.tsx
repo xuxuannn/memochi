@@ -12,7 +12,7 @@ import type { Category, Transaction, TxnKind } from '../lib/types'
 const rm = (minor: number) => Math.round(minor / 100).toLocaleString('en-US')
 
 export function Entry() {
-  const { data, today, addTxn, put, del, fx, ready } = useData()
+  const { data, today, addTxn, put, del, fx, ready, resolveIntake } = useData()
   const nav = useNavigate()
   const toast = useToast()
   const { id: editId } = useParams()
@@ -24,16 +24,21 @@ export function Entry() {
     [data.accounts, editing],
   )
 
-  const editMajor = editing?.category_id ? cats.find((c) => c.id === editing.category_id) : undefined
+  // prefill from 待整理: ?amount=1250&acc=…&date=…&note=…&cat=<小类 or 大类 id>&intake=…&idx=0
+  const intakeId = params.get('intake')
+  const intakeIdx = Number(params.get('idx') ?? 0)
+  const prefillAmount = Number(params.get('amount')) || 0
+  const prefillCat = cats.find((c) => c.id === params.get('cat'))
+  const editMajor = editing?.category_id ? cats.find((c) => c.id === editing.category_id) : prefillCat
   const [kind, setKind] = useState<TxnKind>(editing?.kind ?? ((params.get('kind') as TxnKind) || 'expense'))
   const [majorId, setMajorId] = useState<string | null>(editMajor ? (editMajor.parent_id ?? editMajor.id) : params.get('cat'))
   const [subId, setSubId] = useState<string | null>(editMajor?.parent_id ? editMajor.id : null)
-  const [raw, setRaw] = useState(editing ? minorToInput(editing.amount_minor) : '')
-  const [accountId, setAccountId] = useState<string | null>(editing?.account_id ?? null)
+  const [raw, setRaw] = useState(editing ? minorToInput(editing.amount_minor) : prefillAmount > 0 ? minorToInput(prefillAmount) : '')
+  const [accountId, setAccountId] = useState<string | null>(editing?.account_id ?? params.get('acc'))
   const [toAccountId, setToAccountId] = useState<string | null>(editing?.to_account_id ?? null)
   const [toRaw, setToRaw] = useState(editing?.to_amount_minor ? minorToInput(editing.to_amount_minor) : '')
-  const [date, setDate] = useState(editing?.occurred_on ?? today)
-  const [note, setNote] = useState(editing?.note ?? '')
+  const [date, setDate] = useState(editing?.occurred_on ?? (/^\d{4}-\d{2}-\d{2}$/.test(params.get('date') ?? '') ? params.get('date')! : today))
+  const [note, setNote] = useState(editing?.note ?? params.get('note') ?? '')
   const [busy, setBusy] = useState(false)
 
   const majors = cats.filter((c) => c.kind === kind && c.parent_id === null).sort((a, b) => a.sort - b.sort)
@@ -95,7 +100,8 @@ export function Entry() {
         await put('transactions', updated)
         toast('已保存修改')
       } else {
-        const t = await addTxn(base)
+        const t = await addTxn(intakeId ? { ...base, source: 'ai', intake_id: intakeId } : base)
+        if (intakeId) await resolveIntake(intakeId, intakeIdx)
         const what = kind === 'transfer' ? '转账' : (sub?.name ?? major!.name)
         toast(`已记一笔：${what} ${formatMoney(amount, account.currency)}`, () => del('transactions', t.id))
       }

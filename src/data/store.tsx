@@ -28,6 +28,9 @@ interface DataApi {
   saveGoal: (g: SavingsGoal) => Promise<void>
   addDeposit: (d: Omit<GoalDeposit, 'id'>) => Promise<void>
   saveRule: (r: RecurringRule) => Promise<void>
+  toggleTodo: (id: string) => Promise<void>
+  /** Mark one AI guess of an intake as handled; the intake is done once nothing is left. */
+  resolveIntake: (intakeId: string, index: number | 'all') => Promise<void>
   reload: () => Promise<void>
 }
 
@@ -193,6 +196,18 @@ export function DataProvider({ backend, children, today: todayProp }: { backend:
           await write('transactions', newTxns)
           await write('recurring_rules', updatedRules)
         }
+      },
+      async toggleTodo(id) {
+        const t = dataRef.current.todos.find((x) => x.id === id)
+        if (!t) return
+        await put('todos', { ...t, done_at: t.done_at ? null : new Date().toISOString() })
+      },
+      async resolveIntake(intakeId, index) {
+        const it = dataRef.current.intakes.find((x) => x.id === intakeId)
+        if (!it) return
+        const actions = index === 'all' ? [] : (it.ai_actions ?? []).map((a, i) => (i === index ? null : a))
+        const left = actions.filter((a) => a !== null).length
+        await put('intakes', { ...it, ai_actions: actions, status: left ? it.status : 'applied' })
       },
       reload: load,
     }

@@ -22,6 +22,10 @@ import { Settings } from './pages/Settings'
 import { CategorySettings } from './pages/CategorySettings'
 import { BudgetSettings } from './pages/BudgetSettings'
 import { RecurringSettings } from './pages/RecurringSettings'
+import { Todos } from './pages/Todos'
+import { Courses } from './pages/Courses'
+import { Inbox } from './pages/Inbox'
+import { QueueFlusher } from './components/AiBar'
 
 /** Pages without the bottom nav (full-screen flows). */
 const NO_NAV = ['/ledger/new', '/ledger/edit', '/login']
@@ -50,6 +54,9 @@ export function AppRoutes() {
       <Route path="/goals" element={<Goals />} />
       <Route path="/stats" element={<Suspense fallback={<div className="page" />}><Stats /></Suspense>} />
       <Route path="/calendar" element={<Calendar />} />
+      <Route path="/todos" element={<Todos />} />
+      <Route path="/courses" element={<Courses />} />
+      <Route path="/inbox" element={<Inbox />} />
       <Route path="/more" element={<More />} />
       <Route path="/settings" element={<Settings />} />
       <Route path="/settings/categories" element={<CategorySettings />} />
@@ -82,6 +89,7 @@ export function App({ backend: injected }: { backend?: Backend } = {}) {
   return (
     <DataProvider backend={backend} key={session.user.id}>
       <ToastProvider>
+        <QueueFlusher />
         <Shell>
           <AppRoutes />
         </Shell>

@@ -45,5 +45,7 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
 function normalize(row: Record<string, unknown>) {
   const out: Record<string, unknown> = { ...row }
   for (const k of ['fx_to_myr', 'cny_to_myr']) if (typeof out[k] === 'string') out[k] = Number(out[k])
+  // Postgres time columns come back as 'HH:MM:SS'
+  for (const k of ['start_time', 'end_time']) if (typeof out[k] === 'string') out[k] = (out[k] as string).slice(0, 5)
   return out
 }

@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { enablePush, pushState, PUSH_LABEL, type PushState } from '../lib/push'
+import { costUsd, MONTHLY_BUDGET_USD } from '../lib/ai'
 import { useData } from '../data/store'
 import { PageHead } from '../components/PageHead'
 import { useTheme } from '../lib/useTheme'
@@ -13,6 +16,15 @@ export function Settings() {
   const { data, today, reload } = useData()
   const nav = useNavigate()
   const [pref, setPref] = useTheme()
+  const [push, setPush] = useState<PushState | null>(null)
+  const [aiCost, setAiCost] = useState<number | null>(null)
+  useEffect(() => {
+    void pushState().then(setPush)
+    if (supabase) {
+      supabase.from('ai_usage').select('input_tokens, output_tokens').eq('month', today.slice(0, 7)).maybeSingle()
+        .then(({ data: u }) => setAiCost(u ? costUsd(u) : 0))
+    }
+  }, [today])
 
   const Row = ({ label, sub, onClick, danger }: { label: string; sub?: string; onClick: () => void; danger?: boolean }) => (
     <button type="button" className="list-row" onClick={onClick}>
@@ -41,6 +53,31 @@ export function Settings() {
         <Row label="固定扣款" sub="订阅 · 电话费" onClick={() => nav('/settings/recurring')} />
         <Row label="账户" sub="新增 · 起始余额 · 排序" onClick={() => nav('/accounts')} />
       </div>
+
+      <div className="label" style={{ paddingLeft: 6 }}>日程和提醒</div>
+      <div className="card" style={{ padding: '4px 14px' }}>
+        <Row label="课表" sub={`${data.courses.length} 门课`} onClick={() => nav('/courses')} />
+        <Row
+          label="开启通知"
+          sub={push ? PUSH_LABEL[push] : '…'}
+          onClick={async () => {
+            try { setPush(await enablePush()) } catch (e) { window.alert(`开启失败：${(e as Error).message}`) }
+          }}
+        />
+        <div className="label" style={{ padding: '2px 0 8px', lineHeight: 1.5 }}>锁屏上只会显示"Memochi：你有一个日程快到了"这类话，不会出现金额或具体内容。</div>
+      </div>
+
+      {!isLocalMode && (
+        <>
+          <div className="label" style={{ paddingLeft: 6 }}>AI</div>
+          <div className="card between">
+            <span style={{ fontSize: 13, fontWeight: 700 }}>本月 AI 用量</span>
+            <span className={`label num ${aiCost !== null && aiCost > MONTHLY_BUDGET_USD * 0.8 ? 'danger-text' : ''}`}>
+              {aiCost === null ? '…' : `约 US${aiCost.toFixed(2)} / 上限 ${MONTHLY_BUDGET_USD}`}
+            </span>
+          </div>
+        </>
+      )}
 
       <div className="label" style={{ paddingLeft: 6 }}>数据</div>
       <div className="card" style={{ padding: '4px 14px' }}>
