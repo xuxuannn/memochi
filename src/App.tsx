@@ -1,0 +1,91 @@
+import { lazy, Suspense, useMemo, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BottomNav } from './components/BottomNav'
+import { ToastProvider } from './components/UndoToast'
+import { DataProvider } from './data/store'
+import { createLocalBackend } from './data/localBackend'
+import { createSupabaseBackend } from './data/supabaseBackend'
+import type { Backend } from './data/backend'
+import { supabase } from './lib/supabase'
+import { useSession } from './lib/session'
+import { Login } from './pages/Login'
+import { Today } from './pages/Today'
+import { Ledger } from './pages/Ledger'
+import { Entry } from './pages/Entry'
+import { TxnList } from './pages/TxnList'
+import { Accounts } from './pages/Accounts'
+import { Goals } from './pages/Goals'
+const Stats = lazy(() => import('./pages/Stats').then((m) => ({ default: m.Stats })))
+import { Calendar } from './pages/Calendar'
+import { More } from './pages/More'
+import { Settings } from './pages/Settings'
+import { CategorySettings } from './pages/CategorySettings'
+import { BudgetSettings } from './pages/BudgetSettings'
+import { RecurringSettings } from './pages/RecurringSettings'
+
+/** Pages without the bottom nav (full-screen flows). */
+const NO_NAV = ['/ledger/new', '/ledger/edit', '/login']
+
+function Shell({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation()
+  const showNav = !NO_NAV.some((p) => pathname.startsWith(p))
+  return (
+    <div className="app">
+      {children}
+      {showNav && <BottomNav />}
+    </div>
+  )
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/today" replace />} />
+      <Route path="/today" element={<Today />} />
+      <Route path="/ledger" element={<Ledger />} />
+      <Route path="/ledger/new" element={<Entry />} />
+      <Route path="/ledger/edit/:id" element={<Entry />} />
+      <Route path="/ledger/list" element={<TxnList />} />
+      <Route path="/accounts" element={<Accounts />} />
+      <Route path="/goals" element={<Goals />} />
+      <Route path="/stats" element={<Suspense fallback={<div className="page" />}><Stats /></Suspense>} />
+      <Route path="/calendar" element={<Calendar />} />
+      <Route path="/more" element={<More />} />
+      <Route path="/settings" element={<Settings />} />
+      <Route path="/settings/categories" element={<CategorySettings />} />
+      <Route path="/settings/budgets" element={<BudgetSettings />} />
+      <Route path="/settings/recurring" element={<RecurringSettings />} />
+      <Route path="/login" element={<Navigate to="/today" replace />} />
+      <Route path="*" element={<Navigate to="/today" replace />} />
+    </Routes>
+  )
+}
+
+export function App({ backend: injected }: { backend?: Backend } = {}) {
+  const session = useSession()
+  const backend = useMemo(
+    () => injected ?? (supabase ? createSupabaseBackend(supabase) : createLocalBackend()),
+    // a new backend per signed-in user
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [injected, session?.user?.id],
+  )
+
+  if (session === undefined) return <div className="app" />
+  if (session === null) {
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    )
+  }
+  return (
+    <DataProvider backend={backend} key={session.user.id}>
+      <ToastProvider>
+        <Shell>
+          <AppRoutes />
+        </Shell>
+      </ToastProvider>
+    </DataProvider>
+  )
+}

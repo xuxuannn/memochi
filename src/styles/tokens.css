@@ -1,0 +1,90 @@
+/* Memochi design tokens — one set of names, two themes. */
+:root,
+[data-theme='light'] {
+  --bg: #F5EFEF;
+  --card: #FFFFFF;
+  --card-soft: #F2EEEE;
+  --chip: #F2F1EE;
+  --key-op: #EAE3E5;
+  --line: #ECEAE5;
+  --line-dashed: #D8CFD2;
+  --text: #2B2428;
+  --text-2: #75736E;
+  --text-3: #A3A19C;
+  --accent: #EC6A95;
+  --accent-soft: #FFE3EC;
+  --on-accent: #FFFFFF;
+  --ink: #4A3B45;         /* 深莓灰: buttons, selected */
+  --on-ink: #FFFFFF;
+  --income: #167A4D;
+  --danger: #C02F2B;
+  --danger-bar: #D9534F;
+  --warn: #E0A21B;
+  --goal: #D7F06B;
+  --goal-ink: #4E5A12;
+  --shadow: 0 1px 2px rgba(43, 36, 40, 0.04);
+  --heat-0: #FFFFFF;
+  --heat-1: #FFF5F8;
+  --heat-2: #FFEEF3;
+  --heat-3: #FFE3EC;
+  --heat-4: #FFD0DF;
+
+  --cat-peach-bg: #FFE0D2;  --cat-peach-fg: #9A3E16;
+  --cat-blue-bg: #DCE7FF;   --cat-blue-fg: #2347A8;
+  --cat-mint-bg: #D8F1E3;   --cat-mint-fg: #146B43;
+  --cat-pink-bg: #FFDCE7;   --cat-pink-fg: #A8274F;
+  --cat-lilac-bg: #E7DEFF;  --cat-lilac-fg: #4F36A6;
+  --cat-butter-bg: #FFEFC7; --cat-butter-fg: #7A5608;
+  --cat-teal-bg: #D6F0EC;   --cat-teal-fg: #12655B;
+  --cat-stone-bg: #ECE8E3;  --cat-stone-fg: #4A443E;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --bg: #1B1719;
+  --card: #262124;
+  --card-soft: #2F292C;
+  --chip: #322B2F;
+  --key-op: #3A3236;
+  --line: #3A3336;
+  --line-dashed: #4A4145;
+  --text: #F3ECEF;
+  --text-2: #B3AAAE;
+  --text-3: #7E7579;
+  --accent: #F07CA2;
+  --accent-soft: #4A2533;
+  --on-accent: #2B1620;
+  --ink: #E9D9E2;
+  --on-ink: #2B2428;
+  --income: #6FD3A0;
+  --danger: #FF8A85;
+  --danger-bar: #E8615C;
+  --warn: #F2C04D;
+  --goal: #B8CF4E;
+  --goal-ink: #1E240A;
+  --shadow: none;
+  --heat-0: #262124;
+  --heat-1: #33262C;
+  --heat-2: #402A33;
+  --heat-3: #4F2D3B;
+  --heat-4: #633246;
+
+  --cat-peach-bg: #4A2E24;  --cat-peach-fg: #FFC2A6;
+  --cat-blue-bg: #26304A;   --cat-blue-fg: #B8CCFF;
+  --cat-mint-bg: #213A2E;   --cat-mint-fg: #A8E3C2;
+  --cat-pink-bg: #4A2533;   --cat-pink-fg: #FFB8CF;
+  --cat-lilac-bg: #322A4A;  --cat-lilac-fg: #D2C2FF;
+  --cat-butter-bg: #463A1E; --cat-butter-fg: #FFE09A;
+  --cat-teal-bg: #1F3B37;   --cat-teal-fg: #A6E3D9;
+  --cat-stone-bg: #38332F;  --cat-stone-fg: #DDD6CE;
+  color-scheme: dark;
+}
+
+.cat-peach  { --cat-bg: var(--cat-peach-bg);  --cat-fg: var(--cat-peach-fg); }
+.cat-blue   { --cat-bg: var(--cat-blue-bg);   --cat-fg: var(--cat-blue-fg); }
+.cat-mint   { --cat-bg: var(--cat-mint-bg);   --cat-fg: var(--cat-mint-fg); }
+.cat-pink   { --cat-bg: var(--cat-pink-bg);   --cat-fg: var(--cat-pink-fg); }
+.cat-lilac  { --cat-bg: var(--cat-lilac-bg);  --cat-fg: var(--cat-lilac-fg); }
+.cat-butter { --cat-bg: var(--cat-butter-bg); --cat-fg: var(--cat-butter-fg); }
+.cat-teal   { --cat-bg: var(--cat-teal-bg);   --cat-fg: var(--cat-teal-fg); }
+.cat-stone  { --cat-bg: var(--cat-stone-bg);  --cat-fg: var(--cat-stone-fg); }
