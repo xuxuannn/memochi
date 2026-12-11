@@ -25,6 +25,7 @@ import { RecurringSettings } from './pages/RecurringSettings'
 import { Todos } from './pages/Todos'
 import { Courses } from './pages/Courses'
 import { Inbox } from './pages/Inbox'
+const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Import })))
 import { QueueFlusher } from './components/AiBar'
 
 /** Pages without the bottom nav (full-screen flows). */
@@ -57,6 +58,7 @@ export function AppRoutes() {
       <Route path="/todos" element={<Todos />} />
       <Route path="/courses" element={<Courses />} />
       <Route path="/inbox" element={<Inbox />} />
+      <Route path="/settings/import" element={<Suspense fallback={<div className="page" />}><Import /></Suspense>} />
       <Route path="/more" element={<More />} />
       <Route path="/settings" element={<Settings />} />
       <Route path="/settings/categories" element={<CategorySettings />} />

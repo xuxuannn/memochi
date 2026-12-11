@@ -81,6 +81,7 @@ export function Settings() {
 
       <div className="label" style={{ paddingLeft: 6 }}>数据</div>
       <div className="card" style={{ padding: '4px 14px' }}>
+        <Row label="导入旧账（iCost）" sub="选 iCost 导出的 Excel" onClick={() => nav('/settings/import')} />
         <Row label="导出全部记账（CSV）" sub="Excel / Numbers 可以打开" onClick={() => downloadText(`memochi-${today}.csv`, transactionsToCsv(data.transactions, data.categories, data.accounts), 'text/csv;charset=utf-8')} />
         <Row label="导出全部数据（JSON）" sub="完整备份" onClick={() => downloadText(`memochi-${today}.json`, JSON.stringify(data, null, 2), 'application/json')} />
         {isLocalMode ? (

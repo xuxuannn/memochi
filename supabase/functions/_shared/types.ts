@@ -1,5 +1,5 @@
 export type Currency = 'MYR' | 'CNY'
-export type AccountGroup = 'cash' | 'ewallet_bank' | 'cny'
+export type AccountGroup = 'cash' | 'ewallet_bank' | 'cny' | 'other'
 export type TxnKind = 'expense' | 'income' | 'transfer'
 export type CategoryKind = 'expense' | 'income'
 

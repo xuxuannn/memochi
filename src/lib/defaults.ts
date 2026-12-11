@@ -42,7 +42,7 @@ export const DEFAULT_ACCOUNTS: Omit<Account, 'id'>[] = [
   { name: '微信支付', currency: 'CNY', group: 'cny', opening_minor: 0, sort: 4, archived: false },
 ]
 
-export const GROUP_LABEL = { cash: '现金', ewallet_bank: '电子钱包 · 银行卡', cny: '人民币' } as const
+export const GROUP_LABEL = { cash: '现金', ewallet_bank: '电子钱包 · 银行卡', cny: '人民币', other: '借款 · 其他' } as const
 
 export function buildDefaultCategories(newId: () => string): Category[] {
   const out: Category[] = []

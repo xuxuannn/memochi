@@ -10,7 +10,7 @@ create table public.accounts (
   user_id       uuid not null default auth.uid() references auth.users on delete cascade,
   name          text not null,
   currency      text not null check (currency in ('MYR', 'CNY')),
-  "group"       text not null check ("group" in ('cash', 'ewallet_bank', 'cny')),
+  "group"       text not null check ("group" in ('cash', 'ewallet_bank', 'cny', 'other')),
   opening_minor bigint not null default 0,
   sort          int not null default 0,
   archived      boolean not null default false,

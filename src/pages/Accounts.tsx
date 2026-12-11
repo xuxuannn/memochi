@@ -11,7 +11,7 @@ import { describeRule } from '../lib/recurring'
 import { newId } from '../data/backend'
 import type { Account, AccountGroup } from '../lib/types'
 
-const GROUPS: AccountGroup[] = ['cash', 'ewallet_bank', 'cny']
+const GROUPS: AccountGroup[] = ['cash', 'ewallet_bank', 'cny', 'other']
 
 export function Accounts() {
   const { data, todayFx, saveAccount } = useData()

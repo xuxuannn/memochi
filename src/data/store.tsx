@@ -20,6 +20,8 @@ interface DataApi {
   fx: (cur: Currency, date: string) => number
   put: <T extends TableName>(table: T, row: Row<T>) => Promise<void>
   del: (table: TableName, id: string) => Promise<void>
+  putMany: <T extends TableName>(table: T, rows: Row<T>[]) => Promise<void>
+  delMany: (table: TableName, ids: string[]) => Promise<void>
   addTxn: (t: NewTxn) => Promise<Transaction>
   saveAccount: (a: Account) => Promise<void>
   saveCategory: (c: Category) => Promise<void>
@@ -137,9 +139,23 @@ export function DataProvider({ backend, children, today: todayProp }: { backend:
         throw e
       }
     }
+    const delMany: DataApi['delMany'] = async (table, ids) => {
+      if (!ids.length) return
+      const k = keyOf(table)
+      const set = new Set(ids)
+      setData((s) => ({ ...s, [table]: (s[table] as unknown as Record<string, unknown>[]).filter((x) => !set.has(x[k] as string)) }))
+      try {
+        for (let i = 0; i < ids.length; i += 200) await backend.remove(table, ids.slice(i, i + 200))
+      } catch (e) {
+        setError(`删除失败：${(e as Error).message}`)
+        throw e
+      }
+    }
     return {
       data,
       ready,
+      putMany: (table, rows) => write(table, rows),
+      delMany,
       error,
       backendKind: backend.kind,
       today,
