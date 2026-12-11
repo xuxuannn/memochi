@@ -14,13 +14,18 @@ export function createSupabaseBackend(sb: SupabaseClient): Backend {
     return s
   }
 
+  // React may load twice at start; share one seeding call so defaults are not created twice
+  let seeding: Promise<void> | null = null
   return {
     kind: 'supabase',
     async load() {
       let s = await fetchAll()
       if (s.accounts.length === 0) {
-        const { error } = await sb.rpc('seed_defaults')
-        if (error) throw error
+        seeding ??= (async () => {
+          const { error } = await sb.rpc('seed_defaults')
+          if (error) { seeding = null; throw error }
+        })()
+        await seeding
         s = await fetchAll()
       }
       return s

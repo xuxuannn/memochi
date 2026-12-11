@@ -211,6 +211,8 @@ declare
   i int;
 begin
   if uid is null then raise exception 'not signed in'; end if;
+  -- two tabs (or a double render) may call this at once: only one seeds
+  perform pg_advisory_xact_lock(hashtext('seed_defaults:' || uid::text));
   if exists (select 1 from public.accounts where user_id = uid) then return; end if;
 
   insert into public.accounts (user_id, name, currency, "group", sort) values

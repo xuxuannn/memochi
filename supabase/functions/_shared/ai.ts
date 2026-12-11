@@ -158,11 +158,11 @@ export const TOOLS = [
       type: 'object', additionalProperties: false,
       required: ['guess_type', 'reason', 'title', 'amount', 'currency', 'date', 'time'],
       properties: {
-        guess_type: { type: ['string', 'null'], enum: ['expense', 'income', 'event', 'todo', 'other', null] },
+        guess_type: { anyOf: [{ type: 'string', enum: ['expense', 'income', 'event', 'todo', 'other'] }, { type: 'null' }] },
         reason: { type: 'string', description: '为什么不确定，一句中文' },
         title: nullable('string', '标题或备注'),
         amount: nullable('number', '金额（元）'),
-        currency: { type: ['string', 'null'], enum: ['MYR', 'CNY', null] },
+        currency: { anyOf: [{ type: 'string', enum: ['MYR', 'CNY'] }, { type: 'null' }] },
         date: nullable('string', 'YYYY-MM-DD'),
         time: nullable('string', 'HH:MM'),
       },

@@ -15,7 +15,7 @@ npm run dev
 
 ## 接上 Supabase（云端存储 + 登录）
 
-1. 在 Supabase 建项目，SQL Editor 里运行 `supabase/migrations/0001_init.sql`。
+1. 在 Supabase 建项目，SQL Editor 里依次运行 `supabase/migrations/0001_init.sql` 和 `0002_grants.sql`。
 2. 复制 `.env.example` 为 `.env.local`，填上 Project URL 和 anon key。
 3. 重新 `npm run dev`，就会出现登录页。
 
@@ -34,7 +34,7 @@ npx supabase functions deploy fx-daily --no-verify-jwt
 npx supabase functions deploy post-recurring --no-verify-jwt
 ```
 
-然后按 `supabase/migrations/0002_cron.sql` 开头的说明，在 Vault 存 `project_url` 和 `cron_secret`，再运行这个文件（每分钟发提醒、每天 00:05 拿汇率、00:10 记固定扣款）。
+然后按 `supabase/migrations/0004_cron.sql` 开头的说明，在 Vault 存 `project_url` 和 `cron_secret`，再运行这个文件（每分钟发提醒、每天 00:05 拿汇率、00:10 记固定扣款）。
 VAPID 公钥也放进 `.env.local` 的 `VITE_VAPID_PUBLIC_KEY`。Anthropic key 只放在 Supabase secrets，不放前端。
 
 ## 常用命令
