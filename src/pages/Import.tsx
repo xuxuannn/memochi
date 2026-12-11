@@ -5,14 +5,14 @@ import { PageHead } from '../components/PageHead'
 import { useToast } from '../components/UndoToast'
 import { newId } from '../data/backend'
 import {
-  buildImport, defaultMapping, parseIcostSheet, type AccountTarget, type CategoryTarget, type IcostRow, type ImportMapping,
+  buildImport, danglingRefs, defaultMapping, parseIcostSheet, rebaseMapping, type AccountTarget, type CategoryTarget, type IcostRow, type ImportMapping,
 } from '../lib/importIcost'
 import { GROUP_LABEL } from '../lib/defaults'
 import { shortDateZh } from '../lib/dates'
 
 /** 导入旧账：选 iCost 导出的 .xlsx → 看看对应关系 → 导入。 */
 export function Import() {
-  const { data, fx, putMany, delMany } = useData()
+  const { data, fx, putMany, delMany, reload } = useData()
   const toast = useToast()
   const nav = useNavigate()
   const [fileName, setFileName] = useState('')
@@ -47,9 +47,16 @@ export function Import() {
   )
 
   async function run() {
-    if (!plan || busy) return
+    if (!plan || !rows || !mapping || busy) return
     setBusy(true)
     try {
+      // build again from freshly loaded data, so nothing points at an account that is gone
+      const fresh = await reload()
+      if (!fresh) throw new Error('读不到最新的资料，检查一下网络')
+      const m = rebaseMapping(mapping, data, fresh)
+      const plan = buildImport(rows, fresh, m, fx, newId)
+      const bad = danglingRefs(plan, fresh)
+      if (bad.length) throw new Error('对应关系里有已经不存在的账户或分类，请刷新页面再导入')
       await putMany('accounts', plan.accounts)
       // 大类 before 小类
       await putMany('categories', [...plan.categories.filter((c) => !c.parent_id), ...plan.categories.filter((c) => c.parent_id)])
@@ -58,6 +65,9 @@ export function Import() {
       const ids = plan.transactions.map((t) => t.id)
       toast(`导入了 ${ids.length} 笔`, () => delMany('transactions', ids))
       nav('/ledger/list')
+    } catch (e) {
+      setErrors([`导入没完成：${(e as Error).message}`])
+      window.scrollTo({ top: 0 })
     } finally {
       setBusy(false)
     }

@@ -52,14 +52,15 @@ Deno.serve(async (req) => {
 
   try {
     const month = klParts(new Date()).date.slice(0, 7)
-    const { data: usage } = await sb.from('ai_usage').select('input_tokens, output_tokens').eq('month', month).maybeSingle()
-    if (usage && costUsd(usage) >= MONTHLY_BUDGET_USD) return await fail('本月 AI 用量到上限了，这条先放待整理')
-
-    const [acc, cat, fx] = await Promise.all([
+    const t0 = Date.now()
+    // all reads at once: budget, accounts, categories, rates
+    const [{ data: usage }, acc, cat, fx] = await Promise.all([
+      sb.from('ai_usage').select('input_tokens, output_tokens').eq('month', month).maybeSingle(),
       sb.from('accounts').select('id, name, currency, archived'),
       sb.from('categories').select('id, name, kind, parent_id, last_account_id'),
       sb.from('fx_rates').select('on_date, cny_to_myr').order('on_date', { ascending: false }).limit(60),
     ])
+    if (usage && costUsd(usage) >= MONTHLY_BUDGET_USD) return await fail('本月 AI 用量到上限了，这条先放待整理')
     if (acc.error || cat.error) throw acc.error ?? cat.error
     const accounts = acc.data as Account[]
     const categories = cat.data as Category[]
@@ -72,8 +73,10 @@ Deno.serve(async (req) => {
       image = { data: toBase64(new Uint8Array(await blob.arrayBuffer())), media_type: blob.type || 'image/jpeg' }
     }
 
+    const t1 = Date.now()
     const result = await runIntake({ text, image, clientNow: body.client_now }, { accounts, categories, serverNow: new Date() }, callClaude)
-    await sb.rpc('add_ai_usage', { p_month: month, p_input: result.usage.input_tokens, p_output: result.usage.output_tokens })
+    const t2 = Date.now()
+    const usageWrite = sb.rpc('add_ai_usage', { p_month: month, p_input: result.usage.input_tokens, p_output: result.usage.output_tokens })
 
     const applied: { table: string; id: string; action: DirectAction }[] = []
     for (const a of result.apply) {
@@ -97,10 +100,14 @@ Deno.serve(async (req) => {
       }
     }
 
-    await sb.from('intakes').update({
-      status: result.inbox.length ? 'pending' : 'applied',
-      ai_actions: result.inbox.length ? result.inbox : [],
-    }).eq('id', intakeId)
+    await Promise.all([
+      usageWrite,
+      sb.from('intakes').update({
+        status: result.inbox.length ? 'pending' : 'applied',
+        ai_actions: result.inbox.length ? result.inbox : [],
+      }).eq('id', intakeId),
+    ])
+    console.log(JSON.stringify({ ms_reads: t1 - t0, ms_ai: t2 - t1, ms_writes: Date.now() - t2, in_tokens: result.usage.input_tokens, out_tokens: result.usage.output_tokens }))
 
     return json({ intake_id: intakeId, applied, inbox_count: result.inbox.length })
   } catch (e) {

@@ -126,16 +126,28 @@ function AccountSheet({ account, maxSort, onClose }: { account: Account | null; 
   const used = account ? data.transactions.some((t) => t.account_id === account.id || t.to_account_id === account.id) : false
   const currency = group === 'cny' ? 'CNY' : 'MYR'
   const currencyLocked = !!account && used && account.currency !== currency
+  // money that moved through the account in Memochi's records (balance without the opening amount)
+  const flow = account ? accountBalanceMinor(account, data.transactions) - account.opening_minor : 0
+  // with records already in, asking for today's balance is easier than the balance on day one
+  const [byNow, setByNow] = useState(used)
+  const [nowBal, setNowBal] = useState('')
+  const [nowNeg, setNowNeg] = useState(false)
+  const nowMinor = (nowNeg ? -1 : 1) * (nowBal.trim() ? (parseAmountInput(nowBal) ?? 0) : 0)
+  const cur = currency === 'CNY' ? '¥' : 'RM'
 
   async function save() {
     if (!name.trim() || currencyLocked) return
     const openingMinor = opening.trim() ? (parseAmountInput(opening) ?? 0) : 0
+    // left empty in "today's balance" mode: keep the opening amount as it was
+    const openingSigned = byNow
+      ? (nowBal.trim() ? nowMinor - flow : account?.opening_minor ?? 0)
+      : negative ? -openingMinor : openingMinor
     await saveAccount({
       id: account?.id ?? newId(),
       name: name.trim(),
       group,
       currency,
-      opening_minor: negative ? -openingMinor : openingMinor,
+      opening_minor: openingSigned,
       sort: account?.sort ?? maxSort + 1,
       archived: account?.archived ?? false,
     })
@@ -153,13 +165,34 @@ function AccountSheet({ account, maxSort, onClose }: { account: Account | null; 
           ))}
         </div>
         {currencyLocked && <div className="banner">这个账户已经有记录了，不能改货币。</div>}
-        <label>
-          起始余额（{currency === 'CNY' ? '¥' : 'RM'}）· 开始用 Memochi 那天账户里有多少
-          <input className="field num" inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0" />
-        </label>
-        <button type="button" className="chip" aria-pressed={negative} onClick={() => setNegative(!negative)} style={{ alignSelf: 'flex-start' }}>
-          {negative ? '是欠款（负数）✓' : '是欠款（负数）'}
-        </button>
+        {used && (
+          <div className="chips">
+            <button type="button" className="chip" aria-pressed={byNow} onClick={() => setByNow(true)}>填现在的余额</button>
+            <button type="button" className="chip" aria-pressed={!byNow} onClick={() => setByNow(false)}>填起始余额</button>
+          </div>
+        )}
+        {byNow ? (
+          <>
+            <label>
+              现在账户里有多少（{cur}）· 打开银行或钱包 App 看一眼
+              <input className="field num" inputMode="decimal" value={nowBal} onChange={(e) => setNowBal(e.target.value)} placeholder={account ? `Memochi 现在算的是 ${formatMoney(flow + account.opening_minor, currency)}` : '0'} />
+            </label>
+            <button type="button" className="chip" aria-pressed={nowNeg} onClick={() => setNowNeg(!nowNeg)} style={{ alignSelf: 'flex-start' }}>
+              {nowNeg ? '是欠款（负数）✓' : '是欠款（负数）'}
+            </button>
+            {nowBal.trim() && <span className="label">起始余额会自动算成 {formatMoney(nowMinor - flow, currency)}，这样余额就刚好是你填的数。</span>}
+          </>
+        ) : (
+          <>
+            <label>
+              起始余额（{cur}）· 开始记账那天（第一笔记录之前）账户里有多少
+              <input className="field num" inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value)} placeholder="0" />
+            </label>
+            <button type="button" className="chip" aria-pressed={negative} onClick={() => setNegative(!negative)} style={{ alignSelf: 'flex-start' }}>
+              {negative ? '是欠款（负数）✓' : '是欠款（负数）'}
+            </button>
+          </>
+        )}
         <button type="button" className="pill accent" onClick={save} disabled={!name.trim() || currencyLocked}>保存</button>
         {account && (
           <button type="button" className="pill" onClick={async () => { await saveAccount({ ...account, archived: !account.archived }); onClose() }}>

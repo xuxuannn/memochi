@@ -33,7 +33,8 @@ interface DataApi {
   toggleTodo: (id: string) => Promise<void>
   /** Mark one AI guess of an intake as handled; the intake is done once nothing is left. */
   resolveIntake: (intakeId: string, index: number | 'all') => Promise<void>
-  reload: () => Promise<void>
+  /** Reads everything again from the backend; resolves with what was read (null if it failed). */
+  reload: () => Promise<Snapshot | null>
 }
 
 const Ctx = createContext<DataApi | null>(null)
@@ -93,7 +94,7 @@ export function DataProvider({ backend, children, today: todayProp }: { backend:
     [backend],
   )
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<Snapshot | null> => {
     try {
       let s = await backend.load()
       if (backend.kind === 'local') {
@@ -109,6 +110,7 @@ export function DataProvider({ backend, children, today: todayProp }: { backend:
       }
       setData(s)
       setReady(true)
+      const loaded = s
       if (backend.kind === 'local' && import.meta.env.MODE !== 'test' && !s.fx_rates.some((r) => r.on_date === today)) {
         const rate = await fetchTodayRate()
         if (rate) {
@@ -117,9 +119,11 @@ export function DataProvider({ backend, children, today: todayProp }: { backend:
           setData((cur) => mergeRows(cur, 'fx_rates', [row]))
         }
       }
+      return loaded
     } catch (e) {
       setError(`读取数据失败：${(e as Error).message}`)
       setReady(true)
+      return null
     }
   }, [backend, today])
 

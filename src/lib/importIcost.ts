@@ -268,3 +268,42 @@ export function buildImport(
 
   return { accounts: newAccounts, categories: newCats, touchedCategories: touched, transactions: txns, skipped, counts }
 }
+
+/**
+ * The mapping holds ids picked from the data on screen. Before writing, re-point each
+ * choice at the account / category of the same name in freshly loaded data, so a stale
+ * screen (data changed in another tab, or cleaned up) cannot write broken links.
+ */
+export function rebaseMapping(m: ImportMapping, shown: { accounts: Account[]; categories: Category[] }, fresh: { accounts: Account[]; categories: Category[] }): ImportMapping {
+  const accounts: Record<string, AccountTarget> = {}
+  for (const [k, t] of Object.entries(m.accounts)) {
+    if (!('to' in t) || fresh.accounts.some((a) => a.id === t.to)) { accounts[k] = t; continue }
+    const was = shown.accounts.find((a) => a.id === t.to)
+    const now = was && fresh.accounts.find((a) => a.name === was.name && a.currency === was.currency && !a.archived)
+    accounts[k] = now ? { to: now.id } : { create: { name: was?.name ?? k, currency: was?.currency ?? 'MYR', group: was?.group ?? 'other' } }
+  }
+  const categories: Record<string, CategoryTarget> = {}
+  for (const [k, t] of Object.entries(m.categories)) {
+    if (!('to' in t) || fresh.categories.some((c) => c.id === t.to)) { categories[k] = t; continue }
+    const was = shown.categories.find((c) => c.id === t.to)
+    const now = was && fresh.categories.find((c) => !c.parent_id && c.kind === was.kind && c.name === was.name)
+    categories[k] = now ? { to: now.id } : { create: was?.name ?? k.split('|')[1] }
+  }
+  return { accounts, categories }
+}
+
+/** Ids a plan points at that would not exist after writing it (should be none). */
+export function danglingRefs(plan: ImportPlan, fresh: { accounts: Account[]; categories: Category[] }): string[] {
+  const acc = new Set([...fresh.accounts, ...plan.accounts].map((a) => a.id))
+  const cat = new Set([...fresh.categories, ...plan.categories].map((c) => c.id))
+  const bad = new Set<string>()
+  for (const c of [...plan.categories, ...plan.touchedCategories]) {
+    if (c.last_account_id && !acc.has(c.last_account_id)) bad.add(c.last_account_id)
+    if (c.parent_id && !cat.has(c.parent_id)) bad.add(c.parent_id)
+  }
+  for (const t of plan.transactions) {
+    for (const id of [t.account_id, t.to_account_id]) if (id && !acc.has(id)) bad.add(id)
+    if (t.category_id && !cat.has(t.category_id)) bad.add(t.category_id)
+  }
+  return [...bad]
+}

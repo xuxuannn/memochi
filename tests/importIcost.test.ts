@@ -1,4 +1,4 @@
-import { buildImport, defaultMapping, parseIcostSheet } from '../src/lib/importIcost'
+import { buildImport, danglingRefs, defaultMapping, parseIcostSheet, rebaseMapping } from '../src/lib/importIcost'
 import { seededSnapshot } from '../src/data/localBackend'
 import { accountBalanceMinor } from '../src/lib/ledger'
 
@@ -90,4 +90,17 @@ it('importing the same file twice adds nothing the second time (identical rows b
   const again = run(first.plan.transactions)
   expect(again.plan.transactions).toHaveLength(0)
   expect(again.plan.skipped).toBe(12)
+})
+
+describe('stale screen', () => {
+  it('re-points choices at same-named accounts in fresh data, so nothing dangles', () => {
+    const shown = seededSnapshot()
+    const { rows } = parseIcostSheet(SHEET)
+    const m = defaultMapping(rows, shown.accounts, shown.categories)
+    // the same defaults, created again with new ids (e.g. after a cleanup in another tab)
+    const fresh = { ...shown, accounts: shown.accounts.map((a) => ({ ...a, id: 'new-' + a.id })), transactions: [] }
+    const plan = buildImport(rows, fresh, rebaseMapping(m, shown, fresh), fx, id)
+    expect(danglingRefs(plan, fresh)).toEqual([])
+    expect(plan.accounts.map((a) => a.name)).not.toContain('Touch \'n Go')
+  })
 })
