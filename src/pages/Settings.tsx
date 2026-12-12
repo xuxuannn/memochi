@@ -9,6 +9,7 @@ import type { ThemePref } from '../lib/theme'
 import { downloadText, transactionsToCsv } from '../lib/exportData'
 import { isLocalMode, supabase } from '../lib/supabase'
 import { clearLocalData } from '../data/localBackend'
+import { useSession } from '../lib/session'
 
 const THEMES: [ThemePref, string][] = [['system', '跟随系统'], ['light', '浅色'], ['dark', '深色']]
 
@@ -18,6 +19,7 @@ export function Settings() {
   const [pref, setPref] = useTheme()
   const [push, setPush] = useState<PushState | null>(null)
   const [aiCost, setAiCost] = useState<number | null>(null)
+  const email = useSession()?.user?.email
   useEffect(() => {
     void pushState().then(setPush)
     if (supabase) {
@@ -75,6 +77,15 @@ export function Settings() {
             <span className={`label num ${aiCost !== null && aiCost > MONTHLY_BUDGET_USD * 0.8 ? 'danger-text' : ''}`}>
               {aiCost === null ? '…' : `约 US${aiCost.toFixed(2)} / 上限 ${MONTHLY_BUDGET_USD}`}
             </span>
+          </div>
+        </>
+      )}
+
+      {!isLocalMode && (
+        <>
+          <div className="label" style={{ paddingLeft: 6 }}>账号</div>
+          <div className="card" style={{ padding: '4px 14px' }}>
+            <Row label="修改密码" sub={email} onClick={() => nav('/settings/password')} />
           </div>
         </>
       )}

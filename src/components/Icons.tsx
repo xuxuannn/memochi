@@ -15,3 +15,6 @@ export const IconCheck = () => <svg {...base} width={14} height={14} strokeWidth
 export const IconCamera = () => <svg {...base}><path d="M4 8.5A2.5 2.5 0 016.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0120 8.5v8a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z" /><circle cx="12" cy="12.5" r="3.5" /></svg>
 export const IconSend = () => <svg {...base} width={18} height={18} strokeWidth={2.2}><path d="M12 19V5M6 11l6-6 6 6" /></svg>
 export const IconInbox = () => <svg {...base}><path d="M4 13l2.5-7.5A2 2 0 018.4 4h7.2a2 2 0 011.9 1.5L20 13v5a2 2 0 01-2 2H6a2 2 0 01-2-2z" /><path d="M4 13h4.5l1 2h5l1-2H20" /></svg>
+export const IconEye = () => <svg {...base}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" /></svg>
+export const IconEyeOff = () => <svg {...base}><path d="M10.6 5.6A9.7 9.7 0 0112 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 01-2.6 3.4M6.4 6.4C3.9 8 2.5 12 2.5 12S6 18.5 12 18.5c1.9 0 3.5-.6 4.9-1.5M9.9 9.9a3 3 0 004.2 4.2M3 3l18 18" /></svg>
+export const IconMail = () => <svg {...base} width={34} height={34} strokeWidth={1.6}><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M4 7l8 6 8-6" /></svg>

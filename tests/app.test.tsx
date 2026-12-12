@@ -22,7 +22,8 @@ describe('App shell', () => {
         <App backend={createLocalBackend()} />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('button', { name: '登录' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: '欢迎回来' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '忘记密码？' })).toBeInTheDocument()
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
   })
 
