@@ -130,3 +130,9 @@ export function categoryBreakdown(
   }
   return [...map.entries()].map(([categoryId, totalMyr]) => ({ categoryId, totalMyr })).sort((a, b) => b.totalMyr - a.totalMyr)
 }
+
+/** 0 = 没花钱; 1–4 = 越大花得越多（相对这个月花最多的那天）。 */
+export function heatLevel(expenseMyr: number, maxExpenseMyr: number): 0 | 1 | 2 | 3 | 4 {
+  if (expenseMyr <= 0 || maxExpenseMyr <= 0) return 0
+  return Math.min(4, Math.max(1, Math.ceil((expenseMyr / maxExpenseMyr) * 4))) as 1 | 2 | 3 | 4
+}

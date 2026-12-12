@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { accountBalanceMinor, budgetProgress, assetSummary, goalProgress, dailyTotals, majorCategoryId } from '../src/lib/ledger'
+import { accountBalanceMinor, budgetProgress, assetSummary, goalProgress, dailyTotals, heatLevel, majorCategoryId } from '../src/lib/ledger'
 import type { Account, Budget, Category, Transaction, SavingsGoal, GoalDeposit } from '../src/lib/types'
 
 const acc = (id: string, currency: 'MYR' | 'CNY', opening = 0): Account => ({
@@ -134,5 +134,18 @@ describe('dailyTotals', () => {
     expect(d['2026-12-01']).toEqual({ expenseMyr: 1500, incomeMyr: 0 })
     expect(d['2026-12-02']).toEqual({ expenseMyr: 0, incomeMyr: 5000 })
     expect(d['2026-11-30']).toBeUndefined()
+  })
+})
+
+describe('heatLevel', () => {
+  it('没花钱 = 0', () => {
+    expect(heatLevel(0, 5000)).toBe(0)
+    expect(heatLevel(100, 0)).toBe(0)
+  })
+  it('花得越多越深，最多那天 = 4', () => {
+    expect(heatLevel(1, 10000)).toBe(1)
+    expect(heatLevel(4000, 10000)).toBe(2)
+    expect(heatLevel(7000, 10000)).toBe(3)
+    expect(heatLevel(10000, 10000)).toBe(4)
   })
 })

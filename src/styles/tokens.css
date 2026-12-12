@@ -16,18 +16,21 @@
   --on-accent: #FFFFFF;
   --ink: #4A3B45;         /* 深莓灰: buttons, selected */
   --on-ink: #FFFFFF;
-  --income: #167A4D;
+  --income: #0A8A92;      /* 收入 = 青色 */
+  --expense: #D7373F;     /* 支出 = 红色 */
   --danger: #C02F2B;
   --danger-bar: #D9534F;
   --warn: #E0A21B;
   --goal: #D7F06B;
   --goal-ink: #4E5A12;
   --shadow: 0 1px 2px rgba(43, 36, 40, 0.04);
-  --heat-0: #FFFFFF;
-  --heat-1: #FFF5F8;
-  --heat-2: #FFEEF3;
-  --heat-3: #FFE3EC;
-  --heat-4: #FFD0DF;
+  /* 日历热力图：花得越多越红 */
+  --heat-0: #F7F4F4;
+  --heat-1: #FDE4E4;
+  --heat-2: #F9C3C4;
+  --heat-3: #F2999C;
+  --heat-4: #E5686E;
+  --heat-ink: #FFFFFF;   /* 最深那一格上的字 */
 
   --cat-peach-bg: #FFE0D2;  --cat-peach-fg: #9A3E16;
   --cat-blue-bg: #DCE7FF;   --cat-blue-fg: #2347A8;
@@ -56,18 +59,20 @@
   --on-accent: #2B1620;
   --ink: #E9D9E2;
   --on-ink: #2B2428;
-  --income: #6FD3A0;
+  --income: #5CD6DC;
+  --expense: #FF7A7F;
   --danger: #FF8A85;
   --danger-bar: #E8615C;
   --warn: #F2C04D;
   --goal: #B8CF4E;
   --goal-ink: #1E240A;
   --shadow: none;
-  --heat-0: #262124;
-  --heat-1: #33262C;
-  --heat-2: #402A33;
-  --heat-3: #4F2D3B;
-  --heat-4: #633246;
+  --heat-0: #2C2629;
+  --heat-1: #45272B;
+  --heat-2: #622B31;
+  --heat-3: #82303A;
+  --heat-4: #A83843;
+  --heat-ink: #FFFFFF;
 
   --cat-peach-bg: #4A2E24;  --cat-peach-fg: #FFC2A6;
   --cat-blue-bg: #26304A;   --cat-blue-fg: #B8CCFF;

@@ -4,8 +4,9 @@ import { Bar, BarChart, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer,
 import { useData } from '../data/store'
 import { PageHead } from '../components/PageHead'
 import { TxnRow } from '../components/TxnRow'
+import { SpendHeatmap } from '../components/SpendHeatmap'
 import { IconNext, IconPrev } from '../components/Icons'
-import { addMonths, daysInMonth, fmtDate, isoWeekday, monthOf, shortDateZh, weekdayZh } from '../lib/dates'
+import { addMonths, fmtDate, monthOf, shortDateZh, weekdayZh } from '../lib/dates'
 import { budgetProgress, categoryBreakdown, dailyTotals, monthTotalMyr } from '../lib/ledger'
 import { formatMoney } from '../lib/money'
 
@@ -143,11 +144,7 @@ function DailyView({ month }: { month: string }) {
   const nav = useNavigate()
   const totals = dailyTotals(data.transactions, month)
   const [y, m] = month.split('-').map(Number)
-  const n = daysInMonth(y, m)
-  const first = fmtDate(y, m, 1)
-  const lead = isoWeekday(first) - 1
   const [sel, setSel] = useState(monthOf(today) === month ? today : fmtDate(y, m, 1))
-  const maxOut = Math.max(0, ...Object.values(totals).map((t) => t.expenseMyr))
   const out = Object.values(totals).reduce((s, t) => s + t.expenseMyr, 0)
   const inc = Object.values(totals).reduce((s, t) => s + t.incomeMyr, 0)
   const dayTxns = data.transactions.filter((t) => t.occurred_on === sel)
@@ -156,7 +153,7 @@ function DailyView({ month }: { month: string }) {
   return (
     <>
       <div className="row">
-        {[['支出', formatMoney(out, 'MYR', { decimals: false }), ''], ['收入', formatMoney(inc, 'MYR', { decimals: false }), 'var(--income)'], ['结余', `${inc - out >= 0 ? '+ ' : '- '}${rm(Math.abs(inc - out))}`, '']].map(([l, v, c]) => (
+        {[['支出', formatMoney(out, 'MYR', { decimals: false }), 'var(--expense)'], ['收入', formatMoney(inc, 'MYR', { decimals: false }), 'var(--income)'], ['结余', `${inc - out >= 0 ? '+ ' : '- '}${rm(Math.abs(inc - out))}`, '']].map(([l, v, c]) => (
           <div key={l} className="card grow" style={{ padding: '10px 12px' }}>
             <div className="label">{l}</div>
             <div className="num" style={{ fontWeight: 800, fontSize: 15, color: c || undefined }}>{v}</div>
@@ -164,27 +161,7 @@ function DailyView({ month }: { month: string }) {
         ))}
       </div>
       <div className="card" style={{ padding: 10 }}>
-        <div className="cal-grid">
-          {['一', '二', '三', '四', '五', '六', '日'].map((w) => <span key={w} className="cal-wd">{w}</span>)}
-          {Array.from({ length: lead }, (_, i) => <span key={`b${i}`} className="cal-cell blank" />)}
-          {Array.from({ length: n }, (_, i) => {
-            const d = fmtDate(y, m, i + 1)
-            const t = totals[d]
-            const level = t && t.expenseMyr > 0 && maxOut > 0 ? Math.max(1, Math.ceil((t.expenseMyr / maxOut) * 4)) : 0
-            const future = d > today
-            return (
-              <button key={d} type="button" className={`cal-cell ${future ? 'future' : ''}`} aria-pressed={d === sel} aria-label={shortDateZh(d)} disabled={future}
-                style={{ background: `var(--heat-${level})` }} onClick={() => setSel(d)}>
-                <span className={`d ${d === today ? 'today' : ''}`}>{i + 1}</span>
-                {t?.expenseMyr ? <span className="o num">-{rm(t.expenseMyr)}</span> : null}
-                {t?.incomeMyr ? <span className="i num">+{rm(t.incomeMyr)}</span> : null}
-              </button>
-            )
-          })}
-        </div>
-        <div className="row label" style={{ justifyContent: 'center', gap: 12, marginTop: 8 }}>
-          <span>-38 = 花了</span><span style={{ color: 'var(--income)' }}>+500 = 进账</span><span>颜色越深花得越多</span>
-        </div>
+        <SpendHeatmap month={month} totals={totals} today={today} selected={sel} onSelect={setSel} />
       </div>
       <div className="card" style={{ padding: '10px 14px' }}>
         <div className="section-title">

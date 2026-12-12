@@ -27,7 +27,7 @@ export function TxnRow({ t, cats, accounts, today, onClick }: { t: Transaction; 
         <span className="t">{txnTitle(t, cats, accounts)}</span>
         <span className="s">{acc?.name ?? '?'} · {when}{tag}</span>
       </span>
-      <span className={`amt num ${t.kind === 'income' ? 'in' : ''}`}>{sign}{formatMoney(t.amount_minor, t.currency)}</span>
+      <span className={`amt num ${t.kind === 'income' ? 'in' : t.kind === 'expense' ? 'out' : ''}`}>{sign}{formatMoney(t.amount_minor, t.currency)}</span>
     </button>
   )
 }
