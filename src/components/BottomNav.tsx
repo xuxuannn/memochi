@@ -1,19 +1,17 @@
-import { NavLink, useNavigate } from 'react-router-dom'
-import { IconCalendar, IconGrid, IconHome, IconPlus, IconWallet } from './Icons'
+import { NavLink } from 'react-router-dom'
+import { IconCalendar, IconGrid, IconHome, IconWallet } from './Icons'
 
-// Active tab shows a filled icon (iOS / Cashew convention); the raised + in the
-// middle is the one-tap way to 记一笔 from anywhere, like most bookkeeping apps.
+// Active tab shows a filled icon (iOS / Cashew convention). No raised + button:
+// Memochi is calendar + to-dos first, and 记一笔 lives in the 记账 tab and the AI bar.
 const FILL = { fill: 'currentColor', fillOpacity: 0.16 }
-const LEFT = [
+const TABS = [
   { to: '/today', label: '今天', Icon: IconHome },
   { to: '/ledger', label: '记账', Icon: IconWallet },
-]
-const RIGHT = [
   { to: '/calendar', label: '日历', Icon: IconCalendar },
   { to: '/more', label: '更多', Icon: IconGrid },
 ]
 
-function Tab({ to, label, Icon }: (typeof LEFT)[number]) {
+function Tab({ to, label, Icon }: (typeof TABS)[number]) {
   return (
     <NavLink to={to} className={({ isActive }) => (isActive ? 'active' : '')}>
       {({ isActive }) => (
@@ -28,14 +26,9 @@ function Tab({ to, label, Icon }: (typeof LEFT)[number]) {
 }
 
 export function BottomNav() {
-  const nav = useNavigate()
   return (
     <nav className="nav" aria-label="主导航">
-      {LEFT.map((t) => <Tab key={t.to} {...t} />)}
-      <button type="button" className="nav-add" aria-label="记一笔" onClick={() => nav('/ledger/new?kind=expense')}>
-        <span><IconPlus /></span>
-      </button>
-      {RIGHT.map((t) => <Tab key={t.to} {...t} />)}
+      {TABS.map((t) => <Tab key={t.to} {...t} />)}
     </nav>
   )
 }
