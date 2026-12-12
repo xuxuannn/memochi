@@ -14,6 +14,7 @@ import { Ledger } from './pages/Ledger'
 import { Entry } from './pages/Entry'
 import { TxnList } from './pages/TxnList'
 import { Accounts } from './pages/Accounts'
+import { AccountDetail } from './pages/AccountDetail'
 import { Goals } from './pages/Goals'
 const Stats = lazy(() => import('./pages/Stats').then((m) => ({ default: m.Stats })))
 import { Calendar } from './pages/Calendar'
@@ -52,6 +53,7 @@ export function AppRoutes() {
       <Route path="/ledger/edit/:id" element={<Entry />} />
       <Route path="/ledger/list" element={<TxnList />} />
       <Route path="/accounts" element={<Accounts />} />
+      <Route path="/accounts/:id" element={<AccountDetail />} />
       <Route path="/goals" element={<Goals />} />
       <Route path="/stats" element={<Suspense fallback={<div className="page" />}><Stats /></Suspense>} />
       <Route path="/calendar" element={<Calendar />} />

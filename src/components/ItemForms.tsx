@@ -84,7 +84,7 @@ const TODO_REMIND: { v: string; label: string }[] = [
   { v: 'none', label: '不提醒' }, { v: 'due', label: '到期时' }, { v: '1h', label: '提前 1 小时' }, { v: '1d', label: '提前 1 天' },
 ]
 
-function remindAt(kind: string, date: string, time: string): string | null {
+export function remindAt(kind: string, date: string, time: string): string | null {
   if (kind === 'none' || !date) return null
   const due = new Date(klIso(date, time || '09:00')).getTime()
   const before = kind === '1h' ? 3600e3 : kind === '1d' ? 86400e3 : 0

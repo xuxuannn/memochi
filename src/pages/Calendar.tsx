@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useData } from '../data/store'
 import { IconNext, IconPlus, IconPrev, IconUp, IconDown } from '../components/Icons'
@@ -10,6 +10,7 @@ import {
 } from '../lib/calendarItems'
 import { addDays, addMonths, daysInMonth, klParts, parseDate, weekdayZh } from '../lib/dates'
 import type { CalendarEvent, Course, Todo } from '../lib/types'
+import { plusHour, slotStart, swipeResult } from '../lib/quickPlan'
 
 type View = 'day' | '3day' | 'week' | 'month'
 const VIEWS: { v: View; label: string }[] = [
@@ -21,7 +22,7 @@ const WD = ['一', '二', '三', '四', '五', '六', '日']
 const isWide = () => typeof window !== 'undefined' && !!window.matchMedia?.('(min-width: 900px)').matches
 
 type Editing =
-  | { kind: 'event'; row: CalendarEvent | null }
+  | { kind: 'event'; row: CalendarEvent | null; initial?: { date: string; start: string; end: string } }
   | { kind: 'todo'; row: Todo | null }
   | { kind: 'course'; row: Course | null }
   | { kind: 'choose' }
@@ -36,6 +37,9 @@ export function Calendar() {
   const [editing, setEditing] = useState<Editing>(null)
   const [wide, setWide] = useState(isWide)
   const [now, setNow] = useState(() => klParts(new Date()))
+  // swipe left / right on the calendar to go to the next / previous period
+  const swipe = useRef<{ x: number; y: number } | null>(null)
+  const swiped = useRef(false)
 
   useEffect(() => {
     const mq = window.matchMedia?.('(min-width: 900px)')
@@ -116,11 +120,32 @@ export function Calendar() {
       </div>
 
       <div className="cal-layout">
-        {side}
-        <div>
+        {/* on a phone the month view already is a month grid: no second small one above it */}
+        {(wide || view !== 'month') && side}
+        <div
+          onPointerDown={(e) => { swipe.current = { x: e.clientX, y: e.clientY }; swiped.current = false }}
+          onPointerUp={(e) => {
+            const s0 = swipe.current
+            swipe.current = null
+            if (!s0) return
+            const r = swipeResult(e.clientX - s0.x, e.clientY - s0.y, 60)
+            if (r) { swiped.current = true; step(r === 'left' ? 1 : -1) }
+          }}
+          onClickCapture={(e) => { if (swiped.current) { swiped.current = false; e.stopPropagation(); e.preventDefault() } }}
+          style={{ touchAction: 'pan-y' }}
+        >
           {view === 'month'
-            ? <MonthGrid anchor={anchor} today={today} src={src} onPick={(d) => { setAnchor(d); setView('day') }} />
-            : <TimeGrid days={days} today={today} now={now} src={src} onOpen={open} onToggle={toggleTodo} />}
+            ? (
+              <>
+                <MonthGrid anchor={anchor} today={today} src={src} onPick={(d) => { if (d === anchor) setView('day'); else setAnchor(d) }} />
+                <DayAgenda day={anchor} today={today} items={itemsForDay(anchor, src)} onOpen={open} onToggle={toggleTodo}
+                  onAdd={() => setEditing({ kind: 'event', row: null, initial: { date: anchor, start: '09:00', end: '10:00' } })}
+                  onDay={() => setView('day')} />
+              </>
+            )
+            : <TimeGrid days={days} today={today} now={now} src={src} onOpen={open} onToggle={toggleTodo}
+                onSlot={(d, t) => setEditing({ kind: 'event', row: null, initial: { date: d, start: t, end: plusHour(t) } })} />}
+          <div className="sort-hint">左右滑动换{view === 'day' ? '一天' : view === 'month' ? '一个月' : '一段'}{view !== 'month' ? ' · 点空白时间直接新增日程' : ' · 再点一次同一天看那天的时间表'}</div>
         </div>
       </div>
 
@@ -135,7 +160,7 @@ export function Calendar() {
           </div>
         </Sheet>
       )}
-      {editing?.kind === 'event' && <EventSheet event={editing.row} initial={{ date: anchor }} onClose={() => setEditing(null)} />}
+      {editing?.kind === 'event' && <EventSheet event={editing.row} initial={editing.initial ?? { date: anchor }} onClose={() => setEditing(null)} />}
       {editing?.kind === 'todo' && <TodoSheet todo={editing.row} initial={{ date: anchor }} onClose={() => setEditing(null)} />}
       {editing?.kind === 'course' && <CourseSheet course={editing.row} onClose={() => setEditing(null)} />}
     </div>
@@ -181,7 +206,7 @@ function MonthGrid({ anchor, today, src, onPick }: { anchor: string; today: stri
         {monthCells(anchor).map((d) => {
           const items = itemsForDay(d, src)
           return (
-            <button key={d} type="button" className={`mcell ${d.slice(0, 7) !== month ? 'other' : ''} ${d === today ? 'today' : ''}`} onClick={() => onPick(d)} aria-label={d}>
+            <button key={d} type="button" className={`mcell ${d.slice(0, 7) !== month ? 'other' : ''} ${d === today ? 'today' : ''} ${d === anchor ? 'sel' : ''}`} onClick={() => onPick(d)} aria-label={d}>
               <span className="n">{Number(d.slice(8))}</span>
               {items.slice(0, 3).map((i) => <span key={i.key} className={`mi cat-${i.color}`}>{i.title}</span>)}
               {items.length > 3 && <span className="more">+{items.length - 3}</span>}
@@ -223,9 +248,9 @@ function place(items: CalendarItem[], startHour: number): Placed[] {
   return placed
 }
 
-function TimeGrid({ days, today, now, src, onOpen, onToggle }: {
+function TimeGrid({ days, today, now, src, onOpen, onToggle, onSlot }: {
   days: string[]; today: string; now: { date: string; time: string }; src: CalendarSources
-  onOpen: (i: CalendarItem) => void; onToggle: (id: string) => void
+  onOpen: (i: CalendarItem) => void; onToggle: (id: string) => void; onSlot: (day: string, time: string) => void
 }) {
   const perDay = days.map((d) => itemsForDay(d, src))
   const timed = perDay.flat().filter((i) => i.start)
@@ -264,7 +289,11 @@ function TimeGrid({ days, today, now, src, onOpen, onToggle }: {
           {hours.map((h) => h > startHour && <span key={h} style={{ top: (h - startHour) * HOUR }}>{h}:00</span>)}
         </div>
         {days.map((d, di) => (
-          <div key={d} className="tg-col">
+          <div key={d} className="tg-col" onClick={(e) => {
+            if (e.target !== e.currentTarget) return
+            const y = e.clientY - e.currentTarget.getBoundingClientRect().top
+            onSlot(d, slotStart(startHour * 60 + (y / HOUR) * 60))
+          }}>
             {place(perDay[di], startHour).map((p) => {
               // late-night items (e.g. a 23:59 deadline) stay inside the grid
               const top = Math.min(p.top, height - 26)
@@ -300,5 +329,35 @@ function ItemBlock({ it, onOpen, onToggle, style, className = '' }: {
       {it.start && <span className="tm num">{it.start}{it.end ? `–${it.end}` : ''}</span>}
       <span className="st">{sub}</span>
     </button>
+  )
+}
+
+/** Month view: the picked day's items listed under the grid (like most phone calendars). */
+function DayAgenda({ day, today, items, onOpen, onToggle, onAdd, onDay }: {
+  day: string; today: string; items: CalendarItem[]
+  onOpen: (i: CalendarItem) => void; onToggle: (id: string) => void; onAdd: () => void; onDay: () => void
+}) {
+  return (
+    <div className="card" style={{ padding: '10px 14px', marginTop: 10 }}>
+      <div className="section-title">
+        <span>{day === today ? '今天' : `${Number(day.slice(5, 7))}月${Number(day.slice(8))}日`} {weekdayZh(day)}</span>
+        <span className="row" style={{ gap: 6 }}>
+          <button type="button" className="chip" style={{ height: 26 }} onClick={onDay}>时间表</button>
+          <button type="button" className="chip" style={{ height: 26 }} onClick={onAdd}>+ 日程</button>
+        </span>
+      </div>
+      {items.length === 0 && <div className="empty">这天没有安排</div>}
+      {items.map((it) => (
+        <div key={it.key} className={`list-row cat-${it.color}`}>
+          {it.kind === 'todo'
+            ? <button type="button" className="check" role="checkbox" aria-checked={it.done} aria-label={`完成：${it.title}`} onClick={() => onToggle(it.id)}>{it.done ? '✓' : ''}</button>
+            : <span className="cat-icon" style={{ width: 8, height: 28, borderRadius: 4 }} />}
+          <button type="button" className="grow" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left', minWidth: 0 }} onClick={() => onOpen(it)}>
+            <span className="t" style={it.done ? { textDecoration: 'line-through', opacity: 0.5 } : undefined}>{it.title}</span>
+            <span className="s">{it.start ? `${it.start}${it.end ? `–${it.end}` : ''}` : '全天'} · {it.location ?? KIND_LABEL[it.kind]}</span>
+          </button>
+        </div>
+      ))}
+    </div>
   )
 }

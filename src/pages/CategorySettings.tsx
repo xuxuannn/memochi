@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { useData } from '../data/store'
 import { PageHead } from '../components/PageHead'
 import { Sheet } from '../components/Sheet'
-import { IconDown, IconUp } from '../components/Icons'
+import { SortableList, useLongPress } from '../components/Sortable'
+import { resort } from '../lib/reorder'
 import { PALETTE, PALETTE_LABEL, type PaletteKey } from '../lib/defaults'
 import { newId } from '../data/backend'
 import type { Category, CategoryKind } from '../lib/types'
@@ -18,30 +19,75 @@ export function CategorySettings() {
   const cats = data.categories
   const majors = cats.filter((c) => c.kind === kind && !c.parent_id).sort((a, b) => a.sort - b.sort)
 
-  async function move(list: Category[], c: Category, dir: -1 | 1) {
-    const i = list.findIndex((x) => x.id === c.id)
-    if (!list[i + dir]) return
-    const re = [...list]
-    ;[re[i], re[i + dir]] = [re[i + dir], re[i]]
-    for (const [k, x] of re.entries()) if (x.sort !== k) await saveCategory({ ...x, sort: k })
+  const [sorting, setSorting] = useState<'majors' | string | null>(null)
+  const press = useLongPress(() => setSorting('majors'))
+
+  async function reorder(ordered: Category[]) {
+    for (const x of resort(ordered)) await saveCategory(x)
   }
 
   return (
     <div className="page">
-      <PageHead title="分类和小类" back={true} right={<button type="button" className="pill" onClick={() => setEditing({ cat: null, kind, parent: null })}>+ 大类</button>} />
+      <PageHead title="分类和小类" back={true} right={
+        <div className="row" style={{ gap: 6 }}>
+          <button type="button" className={`pill${sorting ? ' ink' : ''}`} onClick={() => setSorting(sorting ? null : 'majors')}>{sorting ? '完成' : '排序'}</button>
+          {!sorting && <button type="button" className="pill" onClick={() => setEditing({ cat: null, kind, parent: null })}>+ 大类</button>}
+        </div>
+      } />
       <div className="seg" role="group" aria-label="支出或收入">
         <button type="button" aria-pressed={kind === 'expense'} onClick={() => setKind('expense')}>支出</button>
         <button type="button" aria-pressed={kind === 'income'} onClick={() => setKind('income')}>收入</button>
       </div>
-      {majors.map((m) => {
+      {sorting === 'majors' && (
+        <>
+          <div className="sort-hint">按住右边的 ≡ 上下拖动。记账页的分类卡片会按这个顺序排。</div>
+          <div className="card" style={{ padding: '6px 8px 6px 14px' }}>
+            <SortableList
+              items={majors}
+              keyOf={(c) => c.id}
+              label={(c) => c.name}
+              onReorder={reorder}
+              render={(c) => (
+                <div className={`list-row cat-${c.color}`}>
+                  <span className="cat-icon">{c.icon || c.name[0]}</span>
+                  <span className="grow t">{c.name}</span>
+                  <span className="s">{cats.filter((x) => x.parent_id === c.id).length} 个小类</span>
+                </div>
+              )}
+            />
+          </div>
+        </>
+      )}
+      {sorting && sorting !== 'majors' && (() => {
+        const m = majors.find((x) => x.id === sorting)
+        if (!m) return null
         const subs = cats.filter((c) => c.parent_id === m.id).sort((a, b) => a.sort - b.sort)
         return (
-          <div key={m.id} className={`card cat-${m.color}`} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <>
+            <div className="sort-hint">「{m.name}」的小类：按住 ≡ 拖动。记一笔时小类按这个顺序出现。</div>
+            <div className="card" style={{ padding: '6px 8px 6px 14px' }}>
+              <SortableList
+                items={subs}
+                keyOf={(c) => c.id}
+                label={(c) => c.name}
+                onReorder={reorder}
+                render={(c) => (
+                  <div className="list-row"><span className={`sub-chip cat-${m.color}`}>{c.name}</span></div>
+                )}
+              />
+            </div>
+          </>
+        )
+      })()}
+      {!sorting && <div className="sort-hint">点名字修改 · 长按卡片可以排序</div>}
+      {!sorting && majors.map((m) => {
+        const subs = cats.filter((c) => c.parent_id === m.id).sort((a, b) => a.sort - b.sort)
+        return (
+          <div key={m.id} className={`card cat-${m.color} no-select`} style={{ display: 'flex', flexDirection: 'column', gap: 8 }} {...press}>
             <div className="row">
               <span className="cat-icon">{m.icon || m.name[0]}</span>
-              <button type="button" className="grow" style={{ background: 'none', border: 0, textAlign: 'left', fontSize: 15, fontWeight: 800, padding: 0 }} onClick={() => setEditing({ cat: m, kind, parent: null })}>{m.name}</button>
-              <button type="button" className="back" style={{ width: 30, height: 30, background: 'var(--card-soft)' }} aria-label={`${m.name} 上移`} onClick={() => move(majors, m, -1)}><IconUp /></button>
-              <button type="button" className="back" style={{ width: 30, height: 30, background: 'var(--card-soft)' }} aria-label={`${m.name} 下移`} onClick={() => move(majors, m, 1)}><IconDown /></button>
+              <button type="button" className="grow" style={{ background: 'none', border: 0, textAlign: 'left', fontSize: 15, fontWeight: 800, padding: 0 }} onClick={() => { if (!press.wasLongPress()) setEditing({ cat: m, kind, parent: null }) }}>{m.name}</button>
+              {subs.length > 1 && <button type="button" className="chip" style={{ height: 28 }} onClick={() => setSorting(m.id)}>小类排序</button>}
             </div>
             <div className="chips">
               {subs.map((s) => (

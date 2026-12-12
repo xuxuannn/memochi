@@ -3,13 +3,15 @@ import { useNavigate } from 'react-router-dom'
 import { useData } from '../data/store'
 import { PageHead } from '../components/PageHead'
 import { Sheet } from '../components/Sheet'
-import { IconDown, IconUp } from '../components/Icons'
+import { AccountBadge } from '../components/AccountBadge'
+import { SortableList, useLongPress } from '../components/Sortable'
+import { resort } from '../lib/reorder'
 import { accountBalanceMinor, assetSummary } from '../lib/ledger'
 import { formatMoney, minorToInput, parseAmountInput, toMyrMinor } from '../lib/money'
 import { GROUP_LABEL } from '../lib/defaults'
 import { describeRule } from '../lib/recurring'
 import { newId } from '../data/backend'
-import type { Account, AccountGroup } from '../lib/types'
+import type { Account, AccountGroup, Transaction } from '../lib/types'
 
 const GROUPS: AccountGroup[] = ['cash', 'ewallet_bank', 'cny', 'other']
 
@@ -23,19 +25,23 @@ export function Accounts() {
   const rules = data.recurring_rules.filter((r) => r.active)
   const monthlyTotal = rules.filter((r) => r.freq === 'monthly' && r.template.kind === 'expense').reduce((s, r) => s + toMyrMinor(r.template.amount_minor, r.template.currency, todayFx), 0)
 
-  async function move(a: Account, dir: -1 | 1) {
-    const list = active.filter((x) => x.group === a.group)
-    const i = list.findIndex((x) => x.id === a.id)
-    if (!list[i + dir]) return
-    const reordered = [...list]
-    ;[reordered[i], reordered[i + dir]] = [reordered[i + dir], reordered[i]]
-    const base = Math.min(...list.map((x) => x.sort))
-    for (const [k, acc] of reordered.entries()) if (acc.sort !== base + k) await saveAccount({ ...acc, sort: base + k })
+  const [sorting, setSorting] = useState(false)
+  const press = useLongPress(() => setSorting(true))
+
+  async function reorder(group: Account[], ordered: Account[]) {
+    const base = Math.min(...group.map((x) => x.sort))
+    for (const acc of resort(ordered, base)) await saveAccount(acc)
   }
 
   return (
     <div className="page">
-      <PageHead title="账户与资产" back="/ledger" right={<button type="button" className="pill" onClick={() => setEditing('new')}>+ 账户</button>} />
+      <PageHead title="账户与资产" back="/ledger" right={
+        <div className="row" style={{ gap: 6 }}>
+          {active.length > 1 && <button type="button" className={`pill${sorting ? ' ink' : ''}`} onClick={() => setSorting(!sorting)}>{sorting ? '完成' : '排序'}</button>}
+          {!sorting && <button type="button" className="pill" onClick={() => setEditing('new')}>+ 账户</button>}
+        </div>
+      } />
+      {sorting && <div className="sort-hint">按住右边的 ≡ 上下拖动，调整顺序</div>}
       <div className="card between" style={{ alignItems: 'flex-end' }}>
         <div>
           <div className="label">全部折合</div>
@@ -58,19 +64,29 @@ export function Accounts() {
                 {g === 'cny' && <span className="muted">　≈ {formatMoney(toMyrMinor(sub, 'CNY', todayFx), 'MYR', { decimals: false })}</span>}
               </span>
             </div>
-            {list.map((a) => {
+            {sorting ? (
+              <SortableList
+                items={list}
+                keyOf={(a) => a.id}
+                label={(a) => a.name}
+                onReorder={(ordered) => reorder(list, ordered)}
+                render={(a) => (
+                  <div className="list-row">
+                    <AccountBadge account={a} />
+                    <span className="grow t">{a.name}</span>
+                    <span className="amt num muted">{formatMoney(accountBalanceMinor(a, data.transactions), a.currency)}</span>
+                  </div>
+                )}
+              />
+            ) : list.map((a) => {
               const bal = accountBalanceMinor(a, data.transactions)
               return (
-                <button key={a.id} type="button" className="list-row" onClick={() => setEditing(a)}>
-                  <span className="cat-icon">{a.name[0]}</span>
+                <button key={a.id} type="button" className="list-row no-select" {...press} onClick={() => { if (!press.wasLongPress()) nav(`/accounts/${a.id}`) }}>
+                  <AccountBadge account={a} />
                   <span className="grow t">{a.name}</span>
                   <span style={{ textAlign: 'right' }}>
                     <span className={`amt num ${bal < 0 ? 'danger-text' : ''}`} style={{ display: 'block' }}>{formatMoney(bal, a.currency)}</span>
                     {a.currency === 'CNY' && <span className="s num">≈ {formatMoney(toMyrMinor(bal, 'CNY', todayFx), 'MYR', { decimals: false })}</span>}
-                  </span>
-                  <span className="row" style={{ gap: 0 }} onClick={(e) => e.stopPropagation()}>
-                    <span role="button" aria-label={`${a.name} 上移`} className="muted" style={{ padding: 4 }} onClick={() => move(a, -1)}><IconUp /></span>
-                    <span role="button" aria-label={`${a.name} 下移`} className="muted" style={{ padding: 4 }} onClick={() => move(a, 1)}><IconDown /></span>
                   </span>
                 </button>
               )
@@ -100,11 +116,14 @@ export function Accounts() {
         ))}
       </div>
 
+      {!sorting && <div className="sort-hint">点账户看它的记录和余额变化 · 长按可以排序</div>}
+
       {archived.length > 0 && (
         <div className="card" style={{ padding: '10px 14px' }}>
           <div className="section-title"><span className="muted">已停用</span></div>
           {archived.map((a) => (
-            <button key={a.id} type="button" className="list-row" onClick={() => setEditing(a)}>
+            <button key={a.id} type="button" className="list-row" onClick={() => nav(`/accounts/${a.id}`)}>
+              <span style={{ opacity: 0.5 }}><AccountBadge account={a} /></span>
               <span className="grow t muted">{a.name}</span>
               <span className="amt num muted">{formatMoney(accountBalanceMinor(a, data.transactions), a.currency)}</span>
             </button>
@@ -117,8 +136,9 @@ export function Accounts() {
   )
 }
 
-function AccountSheet({ account, maxSort, onClose }: { account: Account | null; maxSort: number; onClose: () => void }) {
-  const { saveAccount, data } = useData()
+export function AccountSheet({ account, maxSort, onClose }: { account: Account | null; maxSort: number; onClose: () => void }) {
+  const { saveAccount, data, putMany, del } = useData()
+  const nav = useNavigate()
   const [name, setName] = useState(account?.name ?? '')
   const [group, setGroup] = useState<AccountGroup>(account?.group ?? 'ewallet_bank')
   const [opening, setOpening] = useState(account ? minorToInput(Math.abs(account.opening_minor)) : '')
@@ -199,7 +219,83 @@ function AccountSheet({ account, maxSort, onClose }: { account: Account | null; 
             {account.archived ? '重新启用' : '停用这个账户（记录会保留）'}
           </button>
         )}
+        {account && <DeleteAccount account={account} onDone={() => { onClose(); nav('/accounts') }} putMany={putMany} del={del} />}
       </div>
     </Sheet>
+  )
+}
+
+/**
+ * Deleting an account. With no records it just goes; with records you either
+ * move them to another account of the same currency first (like Cashew's and
+ * ezBookkeeping's "move transactions"), or keep it as 停用.
+ */
+function DeleteAccount({ account, onDone, putMany, del }: {
+  account: Account
+  onDone: () => void
+  putMany: ReturnType<typeof useData>['putMany']
+  del: ReturnType<typeof useData>['del']
+}) {
+  const { data } = useData()
+  const [open, setOpen] = useState(false)
+  const [target, setTarget] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const txns = data.transactions.filter((t) => t.account_id === account.id || t.to_account_id === account.id)
+  const targets = data.accounts.filter((a) => a.id !== account.id && a.currency === account.currency && !a.archived).sort((a, b) => a.sort - b.sort)
+  const rules = data.recurring_rules.filter((r) => r.template.account_id === account.id)
+  const between = target ? txns.filter((t) => t.kind === 'transfer' && [t.account_id, t.to_account_id].includes(target)) : []
+
+  async function go() {
+    if (busy || rules.length) return
+    if (txns.length && !target) return
+    setBusy(true)
+    try {
+      if (txns.length && target) {
+        const gone = new Set(between.map((t) => t.id))
+        const moved: Transaction[] = txns.filter((t) => !gone.has(t.id)).map((t) => ({
+          ...t,
+          account_id: t.account_id === account.id ? target : t.account_id,
+          to_account_id: t.to_account_id === account.id ? target : t.to_account_id,
+        }))
+        if (moved.length) await putMany('transactions', moved)
+        for (const id of gone) await del('transactions', id)
+      }
+      const cats = data.categories.filter((c) => c.last_account_id === account.id).map((c) => ({ ...c, last_account_id: null }))
+      if (cats.length) await putMany('categories', cats)
+      const goals = data.savings_goals.filter((g) => g.account_id === account.id).map((g) => ({ ...g, account_id: null }))
+      if (goals.length) await putMany('savings_goals', goals)
+      await del('accounts', account.id)
+      onDone()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!open) return <button type="button" className="pill danger-btn" onClick={() => setOpen(true)}>删除账户</button>
+  return (
+    <div className="card form" style={{ background: 'var(--card-soft)' }}>
+      {rules.length > 0 ? (
+        <div className="banner">固定扣款「{rules.map((r) => r.name).join('、')}」在用这个账户。先把它改成别的账户，才能删除。</div>
+      ) : txns.length === 0 ? (
+        <span className="label">这个账户没有任何记录，删除后不能恢复。</span>
+      ) : (
+        <>
+          <span className="label">这个账户有 {txns.length} 笔记录。先把它们移到另一个{account.currency === 'CNY' ? '人民币' : '马币'}账户，再删除：</span>
+          {targets.length === 0 && <div className="banner">没有其他{account.currency === 'CNY' ? '人民币' : '马币'}账户可以接收记录。可以改用"停用"，记录会保留。</div>}
+          <div className="chips">
+            {targets.map((a) => (
+              <button key={a.id} type="button" className="chip" aria-pressed={target === a.id} onClick={() => setTarget(a.id)}>{a.name}</button>
+            ))}
+          </div>
+          {between.length > 0 && <span className="label">它和 {data.accounts.find((a) => a.id === target)?.name} 之间的 {between.length} 笔转账会一起删掉（移过去以后等于自己转给自己）。</span>}
+        </>
+      )}
+      <div className="row" style={{ gap: 8 }}>
+        <button type="button" className="pill grow" onClick={() => setOpen(false)}>取消</button>
+        <button type="button" className="pill grow danger-btn" disabled={busy || rules.length > 0 || (txns.length > 0 && !target)} onClick={go}>
+          {txns.length ? '移过去并删除' : '确定删除'}
+        </button>
+      </div>
+    </div>
   )
 }
