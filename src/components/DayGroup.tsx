@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { CatGlyph } from './CatGlyph'
 import type { Account, Category, Transaction } from '../lib/types'
 import { weekdayZh } from '../lib/dates'
 import { formatMoney, toMyrMinor } from '../lib/money'
@@ -48,7 +49,7 @@ function DayRow({ t, cats, accounts, onClick }: { t: Transaction; cats: Category
   const sign = t.kind === 'expense' ? '-' : t.kind === 'income' ? '+' : ''
   return (
     <button type="button" className="day-row" onClick={onClick}>
-      <span className={`cat-icon ${major ? `cat-${major.color}` : ''}`}>{t.kind === 'transfer' ? '转' : (major?.icon || major?.name[0] || '?')}</span>
+      <span className={`cat-icon ${major ? `cat-${major.color}` : ''}`}>{t.kind === 'transfer' ? '转' : <CatGlyph icon={major?.icon} name={major?.name ?? '?'} size={16} />}</span>
       <span className="mid">
         <span className="t">{catTitle(t, cats)}</span>
         {sub && <span className="s">{sub}</span>}

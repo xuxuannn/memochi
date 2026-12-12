@@ -7,6 +7,8 @@ import { SortableList, useLongPress } from '../components/Sortable'
 import { resort } from '../lib/reorder'
 import { PALETTE, PALETTE_LABEL, type PaletteKey } from '../lib/defaults'
 import { newId } from '../data/backend'
+import { CatGlyph } from '../components/CatGlyph'
+import { CategoryEditor } from '../components/CategoryEditor'
 import type { Category, CategoryKind } from '../lib/types'
 
 type Editing = { cat: Category | null; kind: CategoryKind; parent: Category | null }
@@ -49,7 +51,7 @@ export function CategorySettings() {
               onReorder={reorder}
               render={(c) => (
                 <div className={`list-row cat-${c.color}`}>
-                  <span className="cat-icon">{c.icon || c.name[0]}</span>
+                  <span className="cat-icon"><CatGlyph icon={c.icon} name={c.name} size={16} /></span>
                   <span className="grow t">{c.name}</span>
                   <span className="s">{cats.filter((x) => x.parent_id === c.id).length} 个小类</span>
                 </div>
@@ -85,7 +87,7 @@ export function CategorySettings() {
         return (
           <div key={m.id} className={`card cat-${m.color} no-select`} style={{ display: 'flex', flexDirection: 'column', gap: 8 }} {...press}>
             <div className="row">
-              <span className="cat-icon">{m.icon || m.name[0]}</span>
+              <span className="cat-icon"><CatGlyph icon={m.icon} name={m.name} size={16} /></span>
               <button type="button" className="grow" style={{ background: 'none', border: 0, textAlign: 'left', fontSize: 15, fontWeight: 800, padding: 0 }} onClick={() => { if (!press.wasLongPress()) setEditing({ cat: m, kind, parent: null }) }}>{m.name}</button>
               {subs.length > 1 && <button type="button" className="chip" style={{ height: 28 }} onClick={() => setSorting(m.id)}>小类排序</button>}
             </div>
@@ -98,7 +100,9 @@ export function CategorySettings() {
           </div>
         )
       })}
-      {editing && <CategorySheet {...editing} onClose={() => setEditing(null)} />}
+      {editing && (editing.parent
+        ? <CategorySheet {...editing} onClose={() => setEditing(null)} />
+        : <CategoryEditor cat={editing.cat} kind={editing.kind} onClose={() => setEditing(null)} />)}
     </div>
   )
 }

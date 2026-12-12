@@ -40,6 +40,10 @@
   --cat-butter-bg: #FFEFC7; --cat-butter-fg: #7A5608;
   --cat-teal-bg: #D6F0EC;   --cat-teal-fg: #12655B;
   --cat-stone-bg: #ECE8E3;  --cat-stone-fg: #4A443E;
+  --cat-coral-bg: #FFDCD5;  --cat-coral-fg: #A3321F;
+  --cat-orange-bg: #FFE6C7; --cat-orange-fg: #8A4B05;
+  --cat-grape-bg: #F0DDF8;  --cat-grape-fg: #6E2A8C;
+  --cat-sage-bg: #E3EDD3;   --cat-sage-fg: #4A6328;
   color-scheme: light;
 }
 
@@ -82,6 +86,10 @@
   --cat-butter-bg: #463A1E; --cat-butter-fg: #FFE09A;
   --cat-teal-bg: #1F3B37;   --cat-teal-fg: #A6E3D9;
   --cat-stone-bg: #38332F;  --cat-stone-fg: #DDD6CE;
+  --cat-coral-bg: #4A2621;  --cat-coral-fg: #FFB5A8;
+  --cat-orange-bg: #47321A; --cat-orange-fg: #FFC98A;
+  --cat-grape-bg: #3B2546;  --cat-grape-fg: #E2B8F5;
+  --cat-sage-bg: #2E3823;   --cat-sage-fg: #C5DDA5;
   color-scheme: dark;
 }
 
@@ -93,3 +101,21 @@
 .cat-butter { --cat-bg: var(--cat-butter-bg); --cat-fg: var(--cat-butter-fg); }
 .cat-teal   { --cat-bg: var(--cat-teal-bg);   --cat-fg: var(--cat-teal-fg); }
 .cat-stone  { --cat-bg: var(--cat-stone-bg);  --cat-fg: var(--cat-stone-fg); }
+.cat-coral  { --cat-bg: var(--cat-coral-bg);  --cat-fg: var(--cat-coral-fg); }
+.cat-orange { --cat-bg: var(--cat-orange-bg); --cat-fg: var(--cat-orange-fg); }
+.cat-grape  { --cat-bg: var(--cat-grape-bg);  --cat-fg: var(--cat-grape-fg); }
+.cat-sage   { --cat-bg: var(--cat-sage-bg);   --cat-fg: var(--cat-sage-fg); }
+
+/* 记账页分类卡片：一个明亮的中间色，卡片底色是它的很淡版本 */
+.cat-peach  { --cat-dot: #FF9F6E; }
+.cat-blue   { --cat-dot: #5B8DEF; }
+.cat-mint   { --cat-dot: #3DBE7E; }
+.cat-pink   { --cat-dot: #F07CA2; }
+.cat-lilac  { --cat-dot: #A07CF0; }
+.cat-butter { --cat-dot: #F2BE2E; }
+.cat-teal   { --cat-dot: #2FB5A3; }
+.cat-stone  { --cat-dot: #A89B8C; }
+.cat-coral  { --cat-dot: #F2735F; }
+.cat-orange { --cat-dot: #F59A2F; }
+.cat-grape  { --cat-dot: #B565D6; }
+.cat-sage   { --cat-dot: #8DAE5E; }

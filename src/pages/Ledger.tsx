@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useData } from '../data/store'
 import { addMonths, monthOf } from '../lib/dates'
@@ -6,23 +6,32 @@ import { assetSummary, budgetProgress, goalProgress, monthTotalMyr } from '../li
 import { formatMoney } from '../lib/money'
 import { MASK, useHideAmounts } from '../lib/useHideAmounts'
 import { IconEye, IconEyeOff } from '../components/Icons'
-import { ExpenseCategoryCard, IncomeCategoryCard } from '../components/CategoryCard'
+import { CategoryCard } from '../components/CategoryCard'
+import { CategoryEditor } from '../components/CategoryEditor'
+import type { Category } from '../lib/types'
 import { DayGroup, groupByDay } from '../components/DayGroup'
 import { IconNext, IconPlus, IconPrev } from '../components/Icons'
 
 export function Ledger() {
   const { data, today, todayFx, ready } = useData()
   const nav = useNavigate()
-  const [kind, setKind] = useState<'expense' | 'income'>('expense')
+  const [closed, setClosed] = useState<Set<string>>(new Set())
+  const [editCat, setEditCat] = useState<Category | null>(null)
+  // 长按的那张卡片：它的金额位置变成「编辑」；点别的地方就取消
+  const [editId, setEditId] = useState<string | null>(null)
+  useEffect(() => {
+    if (!editId) return
+    const off = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.cc.editing')) setEditId(null) }
+    document.addEventListener('pointerdown', off)
+    return () => document.removeEventListener('pointerdown', off)
+  }, [editId])
+  const toggle = (k: string) => setClosed((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else n.add(k); return n })
   const [month, setMonth] = useState(monthOf(today))
   // 记账页的账户总额可以遮起来（别人会看到这一页）；记住选择
   const [hideAssets, setHideAssets] = useHideAmounts('memochi.hideLedgerAssets')
   const { categories: cats, transactions: txns, budgets, accounts } = data
 
-  const majors = useMemo(
-    () => cats.filter((c) => c.kind === kind && c.parent_id === null).sort((a, b) => a.sort - b.sort),
-    [cats, kind],
-  )
+  const majorsOf = (k: 'expense' | 'income') => cats.filter((c) => c.kind === k && c.parent_id === null).sort((a, b) => a.sort - b.sort)
   const total = budgetProgress(null, month, txns, budgets, cats)
   const income = monthTotalMyr('income', month, txns, cats).totalMyr
   const assets = assetSummary(accounts.filter((a) => !a.archived), txns, todayFx)
@@ -30,8 +39,6 @@ export function Ledger() {
   const goalTarget = goals.reduce((s, x) => s + x.g.target_minor, 0)
   const goalSaved = goals.reduce((s, x) => s + Math.min(x.savedMyr, x.g.target_minor), 0)
   const monthDays = useMemo(() => groupByDay(txns.filter((t) => monthOf(t.occurred_on) === month)), [txns, month])
-  const incomeCards = majors.map((c) => ({ c, ...monthTotalMyr('income', month, txns, cats, c.id) }))
-  const maxIncome = Math.max(0, ...incomeCards.map((x) => x.totalMyr))
   const [y, m] = month.split('-').map(Number)
   const isCurrent = month === monthOf(today)
   const pct = total.limitMyr ? Math.min(100, Math.round((total.spentMyr / total.limitMyr) * 100)) : 0
@@ -85,27 +92,39 @@ export function Ledger() {
         <button type="button" className="pill" style={{ width: 64 }} onClick={() => nav('/stats')}>统计</button>
       </div>
 
-      <div className="between">
-        <div className="seg" role="group" aria-label="支出或收入">
-          <button type="button" aria-pressed={kind === 'expense'} onClick={() => setKind('expense')}>支出</button>
-          <button type="button" aria-pressed={kind === 'income'} onClick={() => setKind('income')}>收入</button>
-        </div>
-        <button type="button" className="pill" onClick={() => nav('/ledger/new?kind=transfer')}>转账</button>
-      </div>
-
-      <div className="cat-grid">
-        {kind === 'expense'
-          ? majors.map((c) => (
-              <ExpenseCategoryCard key={c.id} cat={c} p={budgetProgress(c.id, month, txns, budgets, cats)} onClick={() => nav(`/ledger/new?kind=expense&cat=${c.id}`)} />
-            ))
-          : incomeCards.map(({ c, totalMyr, count }) => (
-              <IncomeCategoryCard key={c.id} cat={c} totalMyr={totalMyr} count={count} maxMyr={maxIncome} onClick={() => nav(`/ledger/new?kind=income&cat=${c.id}`)} />
-            ))}
-        <button type="button" className="cat-add" onClick={() => nav(`/settings/categories?kind=${kind}`)}>
-          <IconPlus />
-          <span>新分类</span>
-        </button>
-      </div>
+      {(['expense', 'income'] as const).map((k) => {
+        const list = majorsOf(k)
+        const sectionTotal = k === 'expense' ? total.spentMyr : income
+        const open = !closed.has(k)
+        return (
+          <section key={k} className="cc-section">
+            <div className="cc-head">
+              <button type="button" className="cc-head-btn" aria-expanded={open} onClick={() => toggle(k)}>
+                {k === 'expense' ? '支出' : '收入'} <b className={`num ${k === 'expense' ? 'expense-text' : 'income-text'}`}>{formatMoney(sectionTotal, 'MYR')}</b>
+                <svg className="chev" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </button>
+              {k === 'expense' && <button type="button" className="pill" style={{ height: 30 }} onClick={() => nav('/ledger/new?kind=transfer')}>转账</button>}
+            </div>
+            {open && (
+              <div className="cat-grid">
+                {list.map((c) => (
+                  <CategoryCard key={c.id} cat={c} kind={k}
+                    amountMyr={monthTotalMyr(k, month, txns, cats, c.id).totalMyr}
+                    p={k === 'expense' ? budgetProgress(c.id, month, txns, budgets, cats) : undefined}
+                    onClick={() => nav(`/ledger/new?kind=${k}&cat=${c.id}`)}
+                    editing={editId === c.id}
+                    onLongPress={() => setEditId(c.id)}
+                    onEdit={() => { setEditId(null); setEditCat(c) }} />
+                ))}
+                <button type="button" className="cat-add" onClick={() => nav(`/settings/categories?kind=${k}`)}>
+                  <IconPlus />
+                  <span>新分类</span>
+                </button>
+              </div>
+            )}
+          </section>
+        )
+      })}
 
       <div className="recent-list">
         <div className="section-title" style={{ padding: '0 4px' }}>
@@ -117,6 +136,7 @@ export function Ledger() {
           <DayGroup key={d} day={d} list={list} today={today} cats={cats} accounts={accounts} onOpen={(t) => nav(`/ledger/edit/${t.id}`)} />
         ))}
       </div>
+      {editCat && <CategoryEditor cat={editCat} kind={editCat.kind} onClose={() => setEditCat(null)} />}
     </div>
   )
 }

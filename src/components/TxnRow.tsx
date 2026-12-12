@@ -1,3 +1,4 @@
+import { CatGlyph } from './CatGlyph'
 import type { Account, Category, Transaction } from '../lib/types'
 import { formatMoney } from '../lib/money'
 import { shortDateZh } from '../lib/dates'
@@ -22,7 +23,7 @@ export function TxnRow({ t, cats, accounts, today, onClick, hideDate }: { t: Tra
   const tag = t.source === 'recurring' ? ' · 固定扣款' : t.source === 'ai' ? ' · AI' : ''
   return (
     <button type="button" className="list-row" onClick={onClick}>
-      <span className={`cat-icon ${major ? `cat-${major.color}` : ''}`}>{t.kind === 'transfer' ? '转' : (major?.icon || major?.name[0] || '?')}</span>
+      <span className={`cat-icon ${major ? `cat-${major.color}` : ''}`}>{t.kind === 'transfer' ? '转' : <CatGlyph icon={major?.icon} name={major?.name ?? '?'} size={16} />}</span>
       <span className="grow">
         <span className="t">{txnTitle(t, cats, accounts)}</span>
         <span className="s">{acc?.name ?? '?'}{hideDate ? '' : ` · ${when}`}{tag}</span>

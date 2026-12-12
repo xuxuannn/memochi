@@ -1,11 +1,12 @@
 import type { Account, Category, CategoryKind } from './types'
 
 /** Category colour keys. Real colours live in tokens.css (light + dark). */
-export const PALETTE = ['peach', 'blue', 'mint', 'pink', 'lilac', 'butter', 'teal', 'stone'] as const
+export const PALETTE = ['peach', 'blue', 'mint', 'pink', 'lilac', 'butter', 'teal', 'stone', 'coral', 'orange', 'grape', 'sage'] as const
 export type PaletteKey = (typeof PALETTE)[number]
 
 export const PALETTE_LABEL: Record<PaletteKey, string> = {
   peach: '蜜桃', blue: '天蓝', mint: '薄荷', pink: '樱粉', lilac: '淡紫', butter: '奶黄', teal: '湖绿', stone: '暖灰',
+  coral: '珊瑚', orange: '橘子', grape: '葡萄', sage: '抹茶',
 }
 
 export interface DefaultCategory {

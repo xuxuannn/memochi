@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BottomNav } from './components/BottomNav'
+import { CustomCatColors } from './components/CustomCatColors'
 import { ToastProvider } from './components/UndoToast'
 import { DataProvider } from './data/store'
 import { createLocalBackend } from './data/localBackend'
@@ -39,6 +40,7 @@ function Shell({ children }: { children: ReactNode }) {
   const showNav = !NO_NAV.some((p) => pathname.startsWith(p))
   return (
     <div className="app">
+      <CustomCatColors />
       {children}
       {showNav && <BottomNav />}
     </div>
