@@ -161,3 +161,15 @@ describe('全部折合 can leave accounts out', () => {
     expect(s.allInMyr).toBe(10000)
   })
 })
+
+describe('assets vs liabilities', () => {
+  it('positive balances are assets, negative ones are liabilities (in MYR)', () => {
+    const bank = acc('bank', 'MYR', 10000)
+    const card = acc('card', 'MYR', -3000)
+    const ali = acc('ali', 'CNY', 1000)
+    const s = assetSummary([bank, card, ali], [], 0.6)
+    expect(s.assetsMyr).toBe(10600)
+    expect(s.liabilitiesMyr).toBe(3000)
+    expect(s.allInMyr).toBe(7600)
+  })
+})

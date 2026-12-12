@@ -44,6 +44,23 @@ export const DEFAULT_ACCOUNTS: Omit<Account, 'id'>[] = [
 
 export const GROUP_LABEL = { cash: '现金', ewallet_bank: '电子钱包 · 银行卡', cny: '人民币', other: '借款 · 其他' } as const
 
+/** 账户在账户页的分组名：自己取的名字优先，没有就用默认的。 */
+export function groupNameOf(a: Pick<Account, 'group' | 'group_name'>): string {
+  return a.group_name?.trim() || GROUP_LABEL[a.group]
+}
+
+/** Accounts split into their groups, groups in the order of their first account. */
+export function groupAccounts<T extends Pick<Account, 'group' | 'group_name' | 'sort'>>(accounts: T[]): { name: string; list: T[] }[] {
+  const out = new Map<string, T[]>()
+  for (const a of [...accounts].sort((x, y) => x.sort - y.sort)) {
+    const n = groupNameOf(a)
+    const list = out.get(n)
+    if (list) list.push(a)
+    else out.set(n, [a])
+  }
+  return [...out.entries()].map(([name, list]) => ({ name, list }))
+}
+
 export function buildDefaultCategories(newId: () => string): Category[] {
   const out: Category[] = []
   const add = (kind: CategoryKind, list: DefaultCategory[]) =>

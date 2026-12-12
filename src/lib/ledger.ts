@@ -82,13 +82,19 @@ export function countsInTotal(a: Pick<Account, 'in_total'>): boolean {
 export function assetSummary(accounts: Account[], txns: Transaction[], todayFx: number) {
   let myrTotal = 0
   let cnyTotal = 0
+  // 资产 = 余额是正的账户；负债 = 余额是负的账户（欠款、信用卡），都折成马币
+  let assetsMyr = 0
+  let liabilitiesMyr = 0
   for (const a of accounts) {
     if (!countsInTotal(a)) continue
     const bal = accountBalanceMinor(a, txns)
     if (a.currency === 'CNY') cnyTotal += bal
     else myrTotal += bal
+    const inMyr = toMyrMinor(bal, a.currency, todayFx)
+    if (inMyr >= 0) assetsMyr += inMyr
+    else liabilitiesMyr -= inMyr
   }
-  return { myrTotal, cnyTotal, allInMyr: myrTotal + toMyrMinor(cnyTotal, 'CNY', todayFx) }
+  return { myrTotal, cnyTotal, allInMyr: myrTotal + toMyrMinor(cnyTotal, 'CNY', todayFx), assetsMyr, liabilitiesMyr }
 }
 
 export function goalProgress(

@@ -13,6 +13,8 @@ export interface Account {
   archived: boolean
   /** false = not added to 全部折合 (total assets). Missing = true. */
   in_total?: boolean
+  /** the group it's listed under on 账户与资产 (her own names, e.g. 钱包 / 储蓄). Missing = default name of `group`. */
+  group_name?: string | null
 }
 
 export interface Category {

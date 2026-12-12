@@ -11,7 +11,7 @@ import { accountBalanceMinor } from '../lib/ledger'
 import { txnEffectOn } from '../lib/accountLook'
 import { formatMoney, toMyrMinor } from '../lib/money'
 import { monthOf, shortDateZh, weekdayZh } from '../lib/dates'
-import { GROUP_LABEL } from '../lib/defaults'
+import { groupNameOf } from '../lib/defaults'
 
 export function AccountDetail() {
   const { id } = useParams()
@@ -58,7 +58,7 @@ export function AccountDetail() {
         <div className="row" style={{ gap: 12 }}>
           <AccountBadge account={account} large />
           <div className="grow">
-            <div className="label">{GROUP_LABEL[account.group]}{account.archived ? ' · 已停用' : ''} · 现在余额</div>
+            <div className="label">{groupNameOf(account)}{account.archived ? ' · 已停用' : ''} · 现在余额</div>
             <div className={`big num ${view.balance < 0 ? 'danger-text' : ''}`}>{formatMoney(view.balance, cur)}</div>
             {cur === 'CNY' && <div className="label num">{formatMoney(toMyrMinor(view.balance, 'CNY', todayFx), 'MYR')}</div>}
           </div>

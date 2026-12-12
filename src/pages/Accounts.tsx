@@ -10,12 +10,10 @@ import { accountBalanceMinor, assetSummary, countsInTotal } from '../lib/ledger'
 import { MASK } from '../lib/useHideAmounts'
 import { IconEye, IconEyeOff } from '../components/Icons'
 import { formatMoney, minorToInput, parseAmountInput, toMyrMinor } from '../lib/money'
-import { GROUP_LABEL } from '../lib/defaults'
+import { GROUP_LABEL, groupAccounts, groupNameOf } from '../lib/defaults'
 import { describeRule } from '../lib/recurring'
 import { newId } from '../data/backend'
 import type { Account, AccountGroup, Transaction } from '../lib/types'
-
-const GROUPS: AccountGroup[] = ['cash', 'ewallet_bank', 'cny', 'other']
 
 export function Accounts() {
   const { data, todayFx, saveAccount } = useData()
@@ -30,6 +28,15 @@ export function Accounts() {
   const money = (minor: number, cur: Account['currency'], opts?: { decimals?: boolean }) => (hidden ? MASK : formatMoney(minor, cur, opts))
   const rules = data.recurring_rules.filter((r) => r.active)
   const monthlyTotal = rules.filter((r) => r.freq === 'monthly' && r.template.kind === 'expense').reduce((s, r) => s + toMyrMinor(r.template.amount_minor, r.template.currency, todayFx), 0)
+
+  const groups = groupAccounts(active)
+  const [closed, setClosed] = useState<Set<string>>(new Set())
+  const toggleGroup = (name: string) => setClosed((prev) => {
+    const next = new Set(prev)
+    if (next.has(name)) next.delete(name)
+    else next.add(name)
+    return next
+  })
 
   const [sorting, setSorting] = useState(false)
   const press = useLongPress(() => setSorting(true))
@@ -48,67 +55,74 @@ export function Accounts() {
         </div>
       } />
       {sorting && <div className="sort-hint">按住右边的 ≡ 上下拖动，调整顺序</div>}
-      <div className="card between" style={{ alignItems: 'flex-end' }}>
-        <div>
-          <div className="label row" style={{ gap: 6, alignItems: 'center' }}>
-            全部折合
-            <button type="button" className="eye-btn" aria-label={hidden ? '显示金额' : '隐藏金额'} aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
-              {hidden ? <IconEyeOff /> : <IconEye />}
-            </button>
-          </div>
-          <div className="big num">{hidden ? MASK : formatMoney(sum.allInMyr, 'MYR')}</div>
-          <div className="label num" style={{ marginTop: 4 }}>马币合计 {money(sum.myrTotal, 'MYR')} · 人民币合计 {money(sum.cnyTotal, 'CNY')}</div>
-          {left.length > 0 && <div className="label" style={{ marginTop: 2 }}>没算进：{left.map((a) => a.name).join('、')}</div>}
+      <div className="net-card">
+        <div className="net-label">
+          净资产
+          <button type="button" className="eye-btn" aria-label={hidden ? '显示金额' : '隐藏金额'} aria-pressed={hidden} onClick={() => setHidden(!hidden)}>
+            {hidden ? <IconEyeOff /> : <IconEye />}
+          </button>
         </div>
-        <div className="label" style={{ textAlign: 'right' }}>今天汇率<br /><span className="num" style={{ color: 'var(--text)', fontWeight: 800 }}>¥1 = RM {todayFx.toFixed(4)}</span></div>
+        <div className="net-total num">{money(sum.allInMyr, 'MYR')}</div>
+        <div className="net-split num">
+          <span>总资产 {money(sum.assetsMyr, 'MYR')}</span>
+          <span>总负债 {money(sum.liabilitiesMyr, 'MYR')}</span>
+        </div>
+        {left.length > 0 && <div className="net-note">没算进：{left.map((a) => a.name).join('、')}</div>}
       </div>
 
-      {GROUPS.map((g) => {
-        const list = active.filter((a) => a.group === g)
-        if (!list.length) return null
-        const sub = list.reduce((s, a) => s + accountBalanceMinor(a, data.transactions), 0)
+      {groups.map(({ name, list }) => {
+        const allCny = list.every((a) => a.currency === 'CNY')
+        const subMyr = list.reduce((s, a) => s + toMyrMinor(accountBalanceMinor(a, data.transactions), a.currency, todayFx), 0)
+        const subCny = allCny ? list.reduce((s, a) => s + accountBalanceMinor(a, data.transactions), 0) : 0
+        const isOpen = sorting || !closed.has(name)
         return (
-          <div key={g} className="card" style={{ padding: '10px 14px' }}>
-            <div className="section-title">
-              <span>{GROUP_LABEL[g]}</span>
-              <span className="num">
-                {g === 'cny' ? money(sub, 'CNY') : money(sub, 'MYR')}
-                {g === 'cny' && !hidden && <span className="muted"> · {formatMoney(toMyrMinor(sub, 'CNY', todayFx), 'MYR', { decimals: false })}</span>}
+          <section key={name} className="acct-group">
+            <button type="button" className="acct-group-head" aria-expanded={isOpen} onClick={() => toggleGroup(name)}>
+              <span className="n">{name} <span className="c">({list.length})</span></span>
+              <span className="b num">
+                余额: {allCny ? money(subCny, 'CNY') : money(subMyr, 'MYR')}
+                <svg className="chev" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </span>
-            </div>
-            {sorting ? (
-              <SortableList
-                items={list}
-                keyOf={(a) => a.id}
-                label={(a) => a.name}
-                onReorder={(ordered) => reorder(list, ordered)}
-                render={(a) => (
-                  <div className="list-row">
-                    <AccountBadge account={a} />
-                    <span className="grow t">{a.name}</span>
-                    <span className="amt num muted">{money(accountBalanceMinor(a, data.transactions), a.currency)}</span>
-                  </div>
-                )}
-              />
-            ) : list.map((a) => {
-              const bal = accountBalanceMinor(a, data.transactions)
-              return (
-                <button key={a.id} type="button" className="list-row no-select" {...press} onClick={() => { if (!press.wasLongPress()) nav(`/accounts/${a.id}`) }}>
-                  <AccountBadge account={a} />
-                  <span className="grow">
-                    <span className="t">{a.name}</span>
-                    {!countsInTotal(a) && <span className="s">不算进全部折合</span>}
-                  </span>
-                  <span style={{ textAlign: 'right' }}>
-                    <span className={`amt num ${bal < 0 && !hidden ? 'danger-text' : ''}`} style={{ display: 'block' }}>{money(bal, a.currency)}</span>
-                    {a.currency === 'CNY' && !hidden && <span className="s num">{formatMoney(toMyrMinor(bal, 'CNY', todayFx), 'MYR', { decimals: false })}</span>}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
+            </button>
+            {isOpen && (
+              <div className="acct-card">
+                {sorting ? (
+                  <SortableList
+                    items={list}
+                    keyOf={(a) => a.id}
+                    label={(a) => a.name}
+                    onReorder={(ordered) => reorder(list, ordered)}
+                    render={(a) => (
+                      <div className="acct-row">
+                        <AccountBadge account={a} large />
+                        <span className="mid"><span className="t">{a.name}</span></span>
+                        <span className="right"><span className="a num muted">{money(accountBalanceMinor(a, data.transactions), a.currency)}</span></span>
+                      </div>
+                    )}
+                  />
+                ) : list.map((a) => {
+                  const bal = accountBalanceMinor(a, data.transactions)
+                  const sub = [a.currency === 'CNY' ? '人民币' : '', !countsInTotal(a) ? '不算进净资产' : ''].filter(Boolean).join(' · ')
+                  return (
+                    <button key={a.id} type="button" className="acct-row no-select" {...press} onClick={() => { if (!press.wasLongPress()) nav(`/accounts/${a.id}`) }}>
+                      <AccountBadge account={a} large />
+                      <span className="mid">
+                        <span className="t">{a.name}</span>
+                        {sub && <span className="s">{sub}</span>}
+                      </span>
+                      <span className="right">
+                        <span className={`a num ${bal < 0 && !hidden ? 'expense-text' : ''}`}>{money(bal, a.currency)}</span>
+                        {a.currency === 'CNY' && !hidden && <span className="s num">{formatMoney(toMyrMinor(bal, 'CNY', todayFx), 'MYR')}</span>}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </section>
         )
       })}
+      {active.some((a) => a.currency === 'CNY') && <div className="sort-hint num">今天汇率 ¥1 = RM {todayFx.toFixed(4)}</div>}
 
       <button type="button" className="pill ink" style={{ height: 44 }} onClick={() => nav('/ledger/new?kind=transfer')}>转账 / 马币换人民币</button>
 
@@ -155,12 +169,17 @@ export function AccountSheet({ account, maxSort, onClose }: { account: Account |
   const { saveAccount, data, putMany, del } = useData()
   const nav = useNavigate()
   const [name, setName] = useState(account?.name ?? '')
-  const [group, setGroup] = useState<AccountGroup>(account?.group ?? 'ewallet_bank')
+  const [currency, setCurrency] = useState<Account['currency']>(account?.currency ?? 'MYR')
+  const groupNames = groupAccounts(data.accounts.filter((a) => !a.archived)).map((g) => g.name)
+  const [groupName, setGroupName] = useState(account ? groupNameOf(account) : groupNames[0] ?? '钱包')
+  const [newGroup, setNewGroup] = useState(false)
+  // the fixed type the database still keeps (and the badge colour uses)
+  const group: AccountGroup = currency === 'CNY' ? 'cny' : account && account.group !== 'cny' ? account.group : 'ewallet_bank'
+  const groupFinal = groupName.trim() || GROUP_LABEL[group]
   const [opening, setOpening] = useState(account ? minorToInput(Math.abs(account.opening_minor)) : '')
   const [negative, setNegative] = useState((account?.opening_minor ?? 0) < 0)
   const [inTotal, setInTotal] = useState(account ? countsInTotal(account) : true)
   const used = account ? data.transactions.some((t) => t.account_id === account.id || t.to_account_id === account.id) : false
-  const currency = group === 'cny' ? 'CNY' : 'MYR'
   const currencyLocked = !!account && used && account.currency !== currency
   // money that moved through the account in Memochi's records (balance without the opening amount)
   const flow = account ? accountBalanceMinor(account, data.transactions) - account.opening_minor : 0
@@ -186,6 +205,8 @@ export function AccountSheet({ account, maxSort, onClose }: { account: Account |
       opening_minor: openingSigned,
       sort: account?.sort ?? maxSort + 1,
       archived: account?.archived ?? false,
+      // only send group_name when it differs from the default (works before migration 0006)
+      ...(groupFinal !== GROUP_LABEL[group] || account?.group_name ? { group_name: groupFinal } : {}),
       // only send in_total once it has been switched off or was saved before,
       // so saving still works on a database without the 0005 column
       ...(inTotal === false || account?.in_total !== undefined ? { in_total: inTotal } : {}),
@@ -197,12 +218,19 @@ export function AccountSheet({ account, maxSort, onClose }: { account: Account |
     <Sheet title={account ? '编辑账户' : '新增账户'} onClose={onClose}>
       <div className="card form">
         <label>名称<input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="例如 Maybank" /></label>
-        <span className="label">放在哪一栏</span>
+        <span className="label">货币</span>
         <div className="chips">
-          {GROUPS.map((g) => (
-            <button key={g} type="button" className="chip" aria-pressed={group === g} onClick={() => setGroup(g)}>{GROUP_LABEL[g]}{g === 'cny' ? '（¥）' : '（RM）'}</button>
-          ))}
+          <button type="button" className="chip" aria-pressed={currency === 'MYR'} onClick={() => setCurrency('MYR')}>马币 RM</button>
+          <button type="button" className="chip" aria-pressed={currency === 'CNY'} onClick={() => setCurrency('CNY')}>人民币 ¥</button>
         </div>
+        <span className="label">放在哪个分组</span>
+        <div className="chips">
+          {groupNames.map((g) => (
+            <button key={g} type="button" className="chip" aria-pressed={!newGroup && groupName === g} onClick={() => { setNewGroup(false); setGroupName(g) }}>{g}</button>
+          ))}
+          <button type="button" className="chip" aria-pressed={newGroup} onClick={() => { setNewGroup(true); setGroupName('') }}>+ 新分组</button>
+        </div>
+        {newGroup && <input className="field" value={groupName} onChange={(e) => setGroupName(e.target.value)} placeholder="例如 钱包、储蓄、人民币" autoFocus />}
         {currencyLocked && <div className="banner">这个账户已经有记录了，不能改货币。</div>}
         {used && (
           <div className="chips">
@@ -232,7 +260,7 @@ export function AccountSheet({ account, maxSort, onClose }: { account: Account |
             </button>
           </>
         )}
-        <span className="label">算不算进「全部折合」</span>
+        <span className="label">算不算进「净资产」</span>
         <div className="chips">
           <button type="button" className="chip" aria-pressed={inTotal} onClick={() => setInTotal(true)}>算进去</button>
           <button type="button" className="chip" aria-pressed={!inTotal} onClick={() => setInTotal(false)}>不算（只记账）</button>
