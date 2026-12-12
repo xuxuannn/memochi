@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react'
 import { useData } from '../data/store'
 import { Sheet } from './Sheet'
+import { SortableList } from './Sortable'
 import { CatGlyph, ICON_LIBRARY } from './CatGlyph'
-import { PALETTE, PALETTE_LABEL } from '../lib/defaults'
 import { EMOJI_CHOICES, firstGrapheme, iconKind, iconToSave, photoToIcon } from '../lib/catIcon'
-import { EXTRA_COLORS, customColor, dotOf, hexOf, isCustomColor } from '../lib/catColor'
+import { BASIC_COLORS, COLOR_GRID, customColor, dotOf } from '../lib/catColor'
 import type { CSSProperties } from 'react'
 import { newId } from '../data/backend'
 import type { Category, CategoryKind } from '../lib/types'
@@ -26,12 +26,14 @@ export function CategoryEditor({ cat, kind, onClose }: { cat: Category | null; k
   })
   const [picking, setPicking] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
-  const colorRef = useRef<HTMLInputElement>(null)
+  const [gridOpen, setGridOpen] = useState(false)
+  const inRow = BASIC_COLORS.some((b) => b.key === color)
   const subsNow = cat ? data.categories.filter((c) => c.parent_id === cat.id).sort((a, b) => a.sort - b.sort) : []
   const [subs, setSubs] = useState<SubDraft[]>(subsNow.map((s) => ({ id: s.id, name: s.name, isNew: false, removed: false })))
   const used = (id: string) => data.transactions.some((t) => t.category_id === id)
-  const usedHere = cat ? [cat.id, ...subsNow.map((s) => s.id)].some(used) : false
   const shown = iconToSave(icon, name)
+  const visibleSubs = subs.filter((d) => !d.removed)
+  const [note, setNote] = useState('')
 
   async function save() {
     const n = name.trim()
@@ -42,21 +44,25 @@ export function CategoryEditor({ cat, kind, onClose }: { cat: Category | null; k
       ...(cat ?? { id: majorId, kind, parent_id: null, sort: Math.max(-1, ...siblings.map((s) => s.sort)) + 1, last_account_id: null }),
       name: n, icon: iconToSave(icon, n), color,
     } as Category)
-    let sort = Math.max(-1, ...subsNow.map((s) => s.sort)) + 1
+    // 小类按列表里的顺序存 sort
+    let sort = 0
     for (const d of subs) {
       const nm = d.name.trim()
       const old = subsNow.find((s) => s.id === d.id)
       if (d.removed) { if (old && !used(old.id)) await deleteCategory(old.id); continue }
       if (!nm) continue
-      if (d.isNew) await saveCategory({ id: d.id, kind, parent_id: majorId, name: nm, icon: firstGrapheme(nm), color, sort: sort++, last_account_id: null })
-      else if (old && (old.name !== nm || old.color !== color)) await saveCategory({ ...old, name: nm, color })
+      const at = sort++
+      if (d.isNew) await saveCategory({ id: d.id, kind, parent_id: majorId, name: nm, icon: firstGrapheme(nm), color, sort: at, last_account_id: null })
+      else if (old && (old.name !== nm || old.color !== color || old.sort !== at)) await saveCategory({ ...old, name: nm, color, sort: at })
     }
     onClose()
   }
 
   return (
-    <Sheet title={cat ? '编辑分类' : '新分类'} onClose={onClose}>
-      <div className="card form" style={{ '--cat-dot': dotOf(color) } as CSSProperties}>
+    <Sheet title={cat ? '编辑分类' : '新分类'} onClose={onClose} className="fixed">
+      <div className="cat-editor" style={{ '--cat-dot': dotOf(color) } as CSSProperties}>
+      {/* 上面固定：图标、名字、颜色 */}
+      <div className="card form cat-editor-top">
         <div className="row" style={{ gap: 12, alignItems: 'center' }}>
           <button type="button" className={`cat-preview cat-${color} k-${iconKind(shown)}`} aria-label="换图标" onClick={() => setPicking(!picking)}>
             <CatGlyph icon={shown} name={name || '?'} size={22} />
@@ -107,42 +113,57 @@ export function CategoryEditor({ cat, kind, onClose }: { cat: Category | null; k
 
         <span className="label">颜色</span>
         <div className="swatches">
-          {PALETTE.map((p) => (
-            <button key={p} type="button" className={`swatch cat-${p}`} aria-pressed={color === p} aria-label={PALETTE_LABEL[p]} onClick={() => setColor(p)} />
+          <button type="button" className="swatch any" aria-label="自己选颜色" aria-expanded={gridOpen} aria-pressed={!inRow}
+            onClick={() => setGridOpen(!gridOpen)} />
+          {BASIC_COLORS.map(({ key, label }) => (
+            <button key={key} type="button" className="swatch" style={{ background: dotOf(key) }} aria-pressed={color === key} aria-label={label} onClick={() => setColor(key)} />
           ))}
-          {EXTRA_COLORS.map((h) => {
-            const c = customColor(h)
-            return <button key={c} type="button" className="swatch" style={{ background: h }} aria-pressed={color === c} aria-label={h} onClick={() => setColor(c)} />
-          })}
-          <button type="button" className="swatch any" aria-label="自己选颜色" aria-pressed={isCustomColor(color) && !EXTRA_COLORS.map(customColor).includes(color)}
-            style={isCustomColor(color) && !EXTRA_COLORS.map(customColor).includes(color) ? { background: hexOf(color) } : undefined}
-            onClick={() => colorRef.current?.click()}>
-            <span>自选</span>
-          </button>
-          <input ref={colorRef} type="color" hidden value={isCustomColor(color) ? hexOf(color) : '#ff7aa2'} onChange={(e) => setColor(customColor(e.target.value))} />
         </div>
+        {gridOpen && (
+          <div className="color-grid" role="group" aria-label="自选颜色">
+            {COLOR_GRID.flat().map((h) => {
+              const c = customColor(h)
+              return <button key={h} type="button" style={{ background: h }} aria-label={h} aria-pressed={color === c} onClick={() => setColor(c)} />
+            })}
+          </div>
+        )}
 
-        <span className="label">小类</span>
-        <div className="sub-edit">
-          {subs.map((d, i) => d.removed ? null : (
-            <div key={d.id} className="row" style={{ gap: 6 }}>
-              <input className="field grow" value={d.name} placeholder="小类名字" onChange={(e) => setSubs(subs.map((x, j) => j === i ? { ...x, name: e.target.value } : x))} />
-              {!d.isNew && used(d.id)
-                ? <span className="label" style={{ whiteSpace: 'nowrap' }}>有记录</span>
-                : <button type="button" className="chip" aria-label="删除这个小类" onClick={() => setSubs(subs.map((x, j) => j === i ? { ...x, removed: true } : x))}>删除</button>}
-            </div>
-          ))}
-          <button type="button" className="chip" style={{ alignSelf: 'flex-start' }} onClick={() => setSubs([...subs, { id: newId(), name: '', isNew: true, removed: false }])}>+ 加小类</button>
-        </div>
+      </div>
 
+      {/* 中间可以滑动：小类（左边删除，右边 ≡ 拖动排序） */}
+      <div className="sub-head">
+        <span>小类</span>
+        <button type="button" className="chip" onClick={() => setSubs([...subs, { id: newId(), name: '', isNew: true, removed: false }])}>+ 加小类</button>
+      </div>
+      <div className="sub-scroll card">
+        {visibleSubs.length === 0 && <div className="empty">还没有小类</div>}
+        <SortableList
+          items={visibleSubs}
+          keyOf={(d) => d.id}
+          label={(d) => d.name || '小类'}
+          onReorder={(ordered) => setSubs([...ordered, ...subs.filter((d) => d.removed)])}
+          render={(d) => {
+            const locked = !d.isNew && used(d.id)
+            return (
+              <div className="sub-row">
+                <button type="button" className={`sub-del${locked ? ' locked' : ''}`} aria-label={locked ? `${d.name} 有记录，不能删除` : `删除 ${d.name}`}
+                  onClick={() => { if (locked) setNote(`「${d.name}」已经有记录，不能删除（可以改名）`); else setSubs(subs.map((x) => x.id === d.id ? { ...x, removed: true } : x)) }}>
+                  <span />
+                </button>
+                <input className="sub-name" value={d.name} placeholder="小类名字" size={Math.max(4, d.name.length + 1)}
+                  autoFocus={d.isNew && !d.name}
+                  onChange={(e) => setSubs(subs.map((x) => x.id === d.id ? { ...x, name: e.target.value } : x))} />
+              </div>
+            )
+          }}
+        />
+      </div>
+      {note && <div className="label" style={{ padding: '0 4px' }}>{note}</div>}
+
+      {/* 最下面：保存 */}
+      <div className="cat-editor-bottom">
         <button type="button" className="pill accent" onClick={save} disabled={!name.trim()}>保存</button>
-        {cat && (usedHere
-          ? <div className="label">这个分类已经有记录了，不能删除（可以改名）。</div>
-          : <button type="button" className="pill danger-text" onClick={async () => {
-              if (!window.confirm(`删除「${cat.name}」和它下面的小类？`)) return
-              await deleteCategory(cat.id)
-              onClose()
-            }}>删除这个分类</button>)}
+      </div>
       </div>
     </Sheet>
   )

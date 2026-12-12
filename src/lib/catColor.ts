@@ -41,6 +41,34 @@ export function dotOf(color: string): string {
   return isCustomColor(color) ? hexOf(color) : PALETTE_DOT[color] ?? '#A89B8C'
 }
 
+function hslHex(h: number, s: number, l: number): string {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100)
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12
+    const c = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))
+    return Math.round(c * 255).toString(16).padStart(2, '0')
+  }
+  return `#${f(0)}${f(8)}${f(4)}`
+}
+
+/** 自选颜色的色盘：12 种色相 × 6 种深浅，最后一行是灰色。 */
+export const COLOR_GRID: string[][] = [
+  ...[82, 72, 62, 52, 42, 32].map((l) => Array.from({ length: 12 }, (_, i) => hslHex(i * 30, l > 70 ? 85 : 75, l))),
+  Array.from({ length: 12 }, (_, i) => hslHex(0, 0, 92 - i * 7.5)),
+]
+
+/** 颜色那一行：自选后面的几个基本色（红黄蓝绿青紫棕灰）。 */
+export const BASIC_COLORS: { key: string; label: string }[] = [
+  { key: 'c-e8505b', label: '红' },
+  { key: 'butter', label: '黄' },
+  { key: 'blue', label: '蓝' },
+  { key: 'mint', label: '绿' },
+  { key: 'teal', label: '青' },
+  { key: 'lilac', label: '紫' },
+  { key: 'c-8d6e63', label: '棕' },
+  { key: 'stone', label: '灰' },
+]
+
 /** More ready-made colours besides the named palette (stored as custom). */
 export const EXTRA_COLORS = [
   '#E8505B', '#FF7AA2', '#FF9F43', '#FFC93C', '#B5D334', '#4CC38A',
