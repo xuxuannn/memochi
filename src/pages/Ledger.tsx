@@ -2,20 +2,17 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useData } from '../data/store'
 import { addMonths, monthOf } from '../lib/dates'
-import { assetSummary, budgetProgress, dailyTotals, goalProgress, monthTotalMyr } from '../lib/ledger'
+import { assetSummary, budgetProgress, goalProgress, monthTotalMyr } from '../lib/ledger'
 import { formatMoney } from '../lib/money'
 import { ExpenseCategoryCard, IncomeCategoryCard } from '../components/CategoryCard'
 import { DayGroup, groupByDay } from '../components/DayGroup'
-import { SpendHeatmap } from '../components/SpendHeatmap'
 import { IconNext, IconPlus, IconPrev } from '../components/Icons'
 
 export function Ledger() {
   const { data, today, todayFx, ready } = useData()
   const nav = useNavigate()
   const [kind, setKind] = useState<'expense' | 'income'>('expense')
-  const [month, setMonthRaw] = useState(monthOf(today))
-  const [day, setDay] = useState<string | null>(null)
-  const setMonth = (m: string) => { setMonthRaw(m); setDay(null) }
+  const [month, setMonth] = useState(monthOf(today))
   const { categories: cats, transactions: txns, budgets, accounts } = data
 
   const majors = useMemo(
@@ -28,9 +25,7 @@ export function Ledger() {
   const goals = data.savings_goals.map((g) => ({ g, ...goalProgress(g, data.goal_deposits, accounts, txns, todayFx) }))
   const goalTarget = goals.reduce((s, x) => s + x.g.target_minor, 0)
   const goalSaved = goals.reduce((s, x) => s + Math.min(x.savedMyr, x.g.target_minor), 0)
-  const totals = useMemo(() => dailyTotals(txns, month), [txns, month])
-  const dayTxns = day ? txns.filter((t) => t.occurred_on === day) : []
-  const recentDays = useMemo(() => groupByDay(txns).slice(0, 5), [txns])
+  const monthDays = useMemo(() => groupByDay(txns.filter((t) => monthOf(t.occurred_on) === month)), [txns, month])
   const incomeCards = majors.map((c) => ({ c, ...monthTotalMyr('income', month, txns, cats, c.id) }))
   const maxIncome = Math.max(0, ...incomeCards.map((x) => x.totalMyr))
   const [y, m] = month.split('-').map(Number)
@@ -101,29 +96,15 @@ export function Ledger() {
         </button>
       </div>
 
-      <div className="card" style={{ padding: 10 }}>
-        <SpendHeatmap month={month} totals={totals} today={today} selected={day} onSelect={(d) => setDay(d === day ? null : d)} />
-      </div>
-
       <div className="recent-list">
         <div className="section-title" style={{ padding: '0 4px' }}>
-          <span>{day ? '这一天' : '最近'}</span>
-          {day
-            ? <button type="button" className="muted" style={{ background: 'none', border: 0, fontWeight: 600, fontSize: 12, padding: 0 }} onClick={() => setDay(null)}>看最近 ×</button>
-            : <button type="button" className="muted" style={{ background: 'none', border: 0, fontWeight: 600, fontSize: 12, padding: 0 }} onClick={() => nav('/ledger/list')}>全部</button>}
+          <span>{m}月记录</span>
+          <button type="button" className="muted" style={{ background: 'none', border: 0, fontWeight: 600, fontSize: 12, padding: 0 }} onClick={() => nav('/ledger/list')}>搜索</button>
         </div>
-        {day ? (
-          dayTxns.length === 0
-            ? <div className="day-card"><div className="empty">这天没有记账</div></div>
-            : <DayGroup key={day} day={day} list={groupByDay(dayTxns)[0][1]} today={today} cats={cats} accounts={accounts} onOpen={(t) => nav(`/ledger/edit/${t.id}`)} />
-        ) : (
-          <>
-            {recentDays.length === 0 && <div className="day-card"><div className="empty">还没有记账。点上面的分类卡片记第一笔。</div></div>}
-            {recentDays.map(([d, list]) => (
-              <DayGroup key={d} day={d} list={list} today={today} cats={cats} accounts={accounts} onOpen={(t) => nav(`/ledger/edit/${t.id}`)} />
-            ))}
-          </>
-        )}
+        {monthDays.length === 0 && <div className="day-card"><div className="empty">{isCurrent ? '这个月还没有记账。点上面的分类卡片记第一笔。' : '这个月没有记录'}</div></div>}
+        {monthDays.map(([d, list]) => (
+          <DayGroup key={d} day={d} list={list} today={today} cats={cats} accounts={accounts} onOpen={(t) => nav(`/ledger/edit/${t.id}`)} />
+        ))}
       </div>
     </div>
   )
