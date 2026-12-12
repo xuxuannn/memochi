@@ -95,6 +95,21 @@ a { color: inherit; text-decoration: none; }
 .amt.out { color: var(--expense); }
 .income-text { color: var(--income); }
 .expense-text { color: var(--expense); }
+.day-group { display: flex; flex-direction: column; gap: 6px; }
+.day-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 4px 4px 0; font-size: 12px; font-weight: 600; color: var(--text-3); text-align: left; }
+.day-head .tot { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.day-head .chev { transition: transform .15s; }
+.day-head[aria-expanded='false'] .chev { transform: rotate(-90deg); }
+.day-card { background: var(--card); border-radius: 20px; padding: 2px 14px; box-shadow: var(--shadow); }
+.day-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 9px 0; background: none; border: 0; text-align: left; color: inherit; }
+.day-row + .day-row { border-top: 1px solid var(--line); }
+.day-row .cat-icon { width: 34px; height: 34px; border-radius: 11px; font-size: 14px; flex: none; }
+.day-row .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.day-row .right { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; max-width: 45%; }
+.day-row .t { font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-row .s { font-size: 11.5px; color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.day-row .a { font-size: 14.5px; font-weight: 600; white-space: nowrap; }
+.recent-list { display: flex; flex-direction: column; gap: 12px; }
 .section-title { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; padding-bottom: 2px; }
 
 /* ── entry & keypad ────────────────────── */

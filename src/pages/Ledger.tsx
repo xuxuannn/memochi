@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useData } from '../data/store'
-import { addMonths, monthOf, shortDateZh, weekdayZh } from '../lib/dates'
+import { addMonths, monthOf } from '../lib/dates'
 import { assetSummary, budgetProgress, dailyTotals, goalProgress, monthTotalMyr } from '../lib/ledger'
 import { formatMoney } from '../lib/money'
 import { ExpenseCategoryCard, IncomeCategoryCard } from '../components/CategoryCard'
-import { TxnRow } from '../components/TxnRow'
+import { DayGroup, groupByDay } from '../components/DayGroup'
 import { SpendHeatmap } from '../components/SpendHeatmap'
 import { IconNext, IconPlus, IconPrev } from '../components/Icons'
 
@@ -30,8 +30,7 @@ export function Ledger() {
   const goalSaved = goals.reduce((s, x) => s + Math.min(x.savedMyr, x.g.target_minor), 0)
   const totals = useMemo(() => dailyTotals(txns, month), [txns, month])
   const dayTxns = day ? txns.filter((t) => t.occurred_on === day) : []
-  const dayTotal = day ? totals[day] : undefined
-  const recent = [...txns].sort((a, b) => (b.occurred_on + (b.created_at ?? '')).localeCompare(a.occurred_on + (a.created_at ?? ''))).slice(0, 5)
+  const recentDays = useMemo(() => groupByDay(txns).slice(0, 5), [txns])
   const incomeCards = majors.map((c) => ({ c, ...monthTotalMyr('income', month, txns, cats, c.id) }))
   const maxIncome = Math.max(0, ...incomeCards.map((x) => x.totalMyr))
   const [y, m] = month.split('-').map(Number)
@@ -106,34 +105,22 @@ export function Ledger() {
         <SpendHeatmap month={month} totals={totals} today={today} selected={day} onSelect={(d) => setDay(d === day ? null : d)} />
       </div>
 
-      <div className="card" style={{ padding: '10px 14px' }}>
+      <div className="recent-list">
+        <div className="section-title" style={{ padding: '0 4px' }}>
+          <span>{day ? '这一天' : '最近'}</span>
+          {day
+            ? <button type="button" className="muted" style={{ background: 'none', border: 0, fontWeight: 600, fontSize: 12, padding: 0 }} onClick={() => setDay(null)}>看最近 ×</button>
+            : <button type="button" className="muted" style={{ background: 'none', border: 0, fontWeight: 600, fontSize: 12, padding: 0 }} onClick={() => nav('/ledger/list')}>全部</button>}
+        </div>
         {day ? (
-          <>
-            <div className="section-title">
-              <span>{shortDateZh(day)} {weekdayZh(day)}</span>
-              <button type="button" className="muted" style={{ background: 'none', border: 0, fontWeight: 600, fontSize: 12, padding: 0 }} onClick={() => setDay(null)}>看最近 ×</button>
-            </div>
-            {dayTotal && (
-              <div className="label num" style={{ paddingBottom: 4 }}>
-                {dayTotal.expenseMyr > 0 && <span className="expense-text">花了 {formatMoney(dayTotal.expenseMyr, 'MYR')}</span>}
-                {dayTotal.expenseMyr > 0 && dayTotal.incomeMyr > 0 && ' · '}
-                {dayTotal.incomeMyr > 0 && <span className="income-text">进账 {formatMoney(dayTotal.incomeMyr, 'MYR')}</span>}
-              </div>
-            )}
-            {dayTxns.length === 0 && <div className="empty">这天没有记账</div>}
-            {dayTxns.map((t) => (
-              <TxnRow key={t.id} t={t} cats={cats} accounts={accounts} today={today} onClick={() => nav(`/ledger/edit/${t.id}`)} />
-            ))}
-          </>
+          dayTxns.length === 0
+            ? <div className="day-card"><div className="empty">这天没有记账</div></div>
+            : <DayGroup key={day} day={day} list={groupByDay(dayTxns)[0][1]} today={today} cats={cats} accounts={accounts} onOpen={(t) => nav(`/ledger/edit/${t.id}`)} />
         ) : (
           <>
-            <div className="section-title">
-              <span>最近</span>
-              <button type="button" className="muted" style={{ background: 'none', border: 0, fontWeight: 600, fontSize: 12, padding: 0 }} onClick={() => nav('/ledger/list')}>全部</button>
-            </div>
-            {recent.length === 0 && <div className="empty">还没有记账。点上面的分类卡片记第一笔。</div>}
-            {recent.map((t) => (
-              <TxnRow key={t.id} t={t} cats={cats} accounts={accounts} today={today} onClick={() => nav(`/ledger/edit/${t.id}`)} />
+            {recentDays.length === 0 && <div className="day-card"><div className="empty">还没有记账。点上面的分类卡片记第一笔。</div></div>}
+            {recentDays.map(([d, list]) => (
+              <DayGroup key={d} day={d} list={list} today={today} cats={cats} accounts={accounts} onOpen={(t) => nav(`/ledger/edit/${t.id}`)} />
             ))}
           </>
         )}

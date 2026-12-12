@@ -13,7 +13,7 @@ export function txnTitle(t: Transaction, cats: Category[], accounts: Account[]):
   return t.note ? `${name} · ${t.note}` : name
 }
 
-export function TxnRow({ t, cats, accounts, today, onClick }: { t: Transaction; cats: Category[]; accounts: Account[]; today: string; onClick?: () => void }) {
+export function TxnRow({ t, cats, accounts, today, onClick, hideDate }: { t: Transaction; cats: Category[]; accounts: Account[]; today: string; onClick?: () => void; hideDate?: boolean }) {
   const c = cats.find((x) => x.id === t.category_id)
   const major = c?.parent_id ? cats.find((x) => x.id === c.parent_id) : c
   const acc = accounts.find((a) => a.id === t.account_id)
@@ -25,7 +25,7 @@ export function TxnRow({ t, cats, accounts, today, onClick }: { t: Transaction; 
       <span className={`cat-icon ${major ? `cat-${major.color}` : ''}`}>{t.kind === 'transfer' ? '转' : (major?.icon || major?.name[0] || '?')}</span>
       <span className="grow">
         <span className="t">{txnTitle(t, cats, accounts)}</span>
-        <span className="s">{acc?.name ?? '?'} · {when}{tag}</span>
+        <span className="s">{acc?.name ?? '?'}{hideDate ? '' : ` · ${when}`}{tag}</span>
       </span>
       <span className={`amt num ${t.kind === 'income' ? 'in' : t.kind === 'expense' ? 'out' : ''}`}>{sign}{formatMoney(t.amount_minor, t.currency)}</span>
     </button>
