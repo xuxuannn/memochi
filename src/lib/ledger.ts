@@ -73,10 +73,17 @@ export function accountBalanceMyr(account: Account, txns: Transaction[], todayFx
   return toMyrMinor(accountBalanceMinor(account, txns), account.currency, todayFx)
 }
 
+/** 这个账户算不算进全部折合（没设过 = 算）。 */
+export function countsInTotal(a: Pick<Account, 'in_total'>): boolean {
+  return a.in_total !== false
+}
+
+/** Totals of the accounts that count in 全部折合 (see countsInTotal). */
 export function assetSummary(accounts: Account[], txns: Transaction[], todayFx: number) {
   let myrTotal = 0
   let cnyTotal = 0
   for (const a of accounts) {
+    if (!countsInTotal(a)) continue
     const bal = accountBalanceMinor(a, txns)
     if (a.currency === 'CNY') cnyTotal += bal
     else myrTotal += bal

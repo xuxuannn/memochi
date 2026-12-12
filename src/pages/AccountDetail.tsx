@@ -60,7 +60,7 @@ export function AccountDetail() {
           <div className="grow">
             <div className="label">{GROUP_LABEL[account.group]}{account.archived ? ' · 已停用' : ''} · 现在余额</div>
             <div className={`big num ${view.balance < 0 ? 'danger-text' : ''}`}>{formatMoney(view.balance, cur)}</div>
-            {cur === 'CNY' && <div className="label num">≈ {formatMoney(toMyrMinor(view.balance, 'CNY', todayFx), 'MYR')}</div>}
+            {cur === 'CNY' && <div className="label num">{formatMoney(toMyrMinor(view.balance, 'CNY', todayFx), 'MYR')}</div>}
           </div>
         </div>
         <div className="row" style={{ gap: 8 }}>

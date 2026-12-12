@@ -95,6 +95,10 @@ a { color: inherit; text-decoration: none; }
 .amt.out { color: var(--expense); }
 .income-text { color: var(--income); }
 .expense-text { color: var(--expense); }
+.eye-btn { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; padding: 0; border: 0; background: none; color: var(--text-3); }
+.eye-btn svg { width: 17px; height: 17px; }
+.pill-split { padding: 0 6px 0 14px; gap: 2px; }
+.pill-split .pill-main { flex: 1; height: 100%; border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: inherit; white-space: nowrap; }
 .day-group { display: flex; flex-direction: column; gap: 6px; }
 .day-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; background: none; border: 0; padding: 4px 4px 0; font-size: 12px; font-weight: 600; color: var(--text-3); text-align: left; }
 .day-head .tot { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }

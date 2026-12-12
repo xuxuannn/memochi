@@ -4,6 +4,8 @@ import { useData } from '../data/store'
 import { addMonths, monthOf } from '../lib/dates'
 import { assetSummary, budgetProgress, goalProgress, monthTotalMyr } from '../lib/ledger'
 import { formatMoney } from '../lib/money'
+import { MASK, useHideAmounts } from '../lib/useHideAmounts'
+import { IconEye, IconEyeOff } from '../components/Icons'
 import { ExpenseCategoryCard, IncomeCategoryCard } from '../components/CategoryCard'
 import { DayGroup, groupByDay } from '../components/DayGroup'
 import { IconNext, IconPlus, IconPrev } from '../components/Icons'
@@ -13,6 +15,8 @@ export function Ledger() {
   const nav = useNavigate()
   const [kind, setKind] = useState<'expense' | 'income'>('expense')
   const [month, setMonth] = useState(monthOf(today))
+  // 记账页的账户总额可以遮起来（别人会看到这一页）；记住选择
+  const [hideAssets, setHideAssets] = useHideAmounts('memochi.hideLedgerAssets')
   const { categories: cats, transactions: txns, budgets, accounts } = data
 
   const majors = useMemo(
@@ -69,7 +73,14 @@ export function Ledger() {
       </div>
 
       <div className="row">
-        <button type="button" className="pill grow" onClick={() => nav('/accounts')}>账户 ≈ {formatMoney(assets.allInMyr, 'MYR', { decimals: false })}</button>
+        <div className="pill grow pill-split">
+          <button type="button" className="pill-main num" onClick={() => nav('/accounts')}>
+            账户 {hideAssets ? MASK : formatMoney(assets.allInMyr, 'MYR', { decimals: false })}
+          </button>
+          <button type="button" className="eye-btn" aria-label={hideAssets ? '显示金额' : '隐藏金额'} aria-pressed={hideAssets} onClick={() => setHideAssets(!hideAssets)}>
+            {hideAssets ? <IconEyeOff /> : <IconEye />}
+          </button>
+        </div>
         <button type="button" className="pill grow" onClick={() => nav('/goals')}>储蓄目标{goalTarget ? ` ${Math.round((goalSaved / goalTarget) * 100)}%` : ''}</button>
         <button type="button" className="pill" style={{ width: 64 }} onClick={() => nav('/stats')}>统计</button>
       </div>

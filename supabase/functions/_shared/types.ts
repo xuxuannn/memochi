@@ -11,6 +11,8 @@ export interface Account {
   opening_minor: number
   sort: number
   archived: boolean
+  /** false = not added to 全部折合 (total assets). Missing = true. */
+  in_total?: boolean
 }
 
 export interface Category {

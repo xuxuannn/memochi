@@ -149,3 +149,15 @@ describe('heatLevel', () => {
     expect(heatLevel(10000, 10000)).toBe(4)
   })
 })
+
+describe('全部折合 can leave accounts out', () => {
+  it('skips accounts with in_total = false, keeps ones without the field', () => {
+    const cash = { ...acc('cash', 'MYR', 5000), in_total: false }
+    const bank = acc('bank', 'MYR', 10000)
+    const alipay = { ...acc('ali', 'CNY', 2000), in_total: false }
+    const s = assetSummary([cash, bank, alipay], [], 0.6)
+    expect(s.myrTotal).toBe(10000)
+    expect(s.cnyTotal).toBe(0)
+    expect(s.allInMyr).toBe(10000)
+  })
+})
